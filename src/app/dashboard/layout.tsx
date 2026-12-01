@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,7 +20,9 @@ export const metadata: Metadata = {
 
 export default async function DashboardLayout({
   children,
-}: LayoutProps<"/dashboard">) {
+}: {
+  children: ReactNode;
+}) {
   // El proxy ya exige un JWT válido; aquí se confirma que el usuario sigue
   // existiendo y activo. Cada página vuelve a exigir su permiso.
   const usuario = await usuarioActual();

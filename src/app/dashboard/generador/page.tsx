@@ -18,7 +18,7 @@ interface RespuestaGenerador {
   filas: FilaArticulo[];
 }
 
-export default function GeneradorPage() {
+export function GeneradorClient() {
   const [prompt, setPrompt] = useState("");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export default function GeneradorPage() {
   }
 
   return (
-    <main className="max-w-6xl mx-auto p-6 space-y-8">
+    <div className="max-w-6xl mx-auto p-6 space-y-8">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold">Generador Científico NodoIA</h1>
         <p className="text-gray-600">
@@ -167,6 +167,6 @@ export default function GeneradorPage() {
           </div>
         </section>
       )}
-    </main>
+    </div>
   );
 }

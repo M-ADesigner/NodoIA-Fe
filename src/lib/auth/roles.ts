@@ -35,6 +35,11 @@ export const VISTAS_DASHBOARD: {
     label: "Contenido",
     permiso: "gestionar_contenido",
   },
+  {
+    href: "/dashboard/generador",
+    label: "Generador",
+    permiso: "gestionar_contenido",
+  },
   { href: "/dashboard/revision", label: "Revisión", permiso: "revisar" },
   {
     href: "/dashboard/admin",
