@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Sans, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import {
   SITE_DESCRIPTION,
   SITE_LANG,
@@ -11,17 +11,18 @@ import {
 } from "@/lib/seo/site";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
+// Fuentes incluidas en el repo: el build no depende de descargar Google Fonts.
+const instrumentSans = localFont({
+  src: "./fonts/instrument-sans-latin-wght-normal.woff2",
   variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
   display: "swap",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const plusJakarta = localFont({
+  src: "./fonts/plus-jakarta-sans-latin-wght-normal.woff2",
   variable: "--font-heading",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: "500 800",
   display: "swap",
 });
 
