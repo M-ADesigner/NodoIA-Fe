@@ -12,6 +12,8 @@ import {
   slugEnUso,
 } from "@/lib/db/queries";
 
+export type EnfoqueRedaccion = "divulgacion" | "tecnico";
+
 export interface FilaGeneradaInput {
   seccion: string;
   texto: string;
@@ -40,6 +42,7 @@ async function slugDisponible(titulo: string) {
 export async function guardarArticuloGenerado(datos: {
   titulo: string;
   resumen: string;
+  enfoque?: EnfoqueRedaccion;
   filas: FilaGeneradaInput[];
   fuentes: FuenteGeneradaInput[];
 }): Promise<GuardarGeneradoState> {
@@ -54,6 +57,8 @@ export async function guardarArticuloGenerado(datos: {
   if (filasActivas.length === 0) {
     return { error: "No hay párrafos válidos para guardar." };
   }
+
+  const enfoque: EnfoqueRedaccion = datos.enfoque ?? "divulgacion";
 
   const resumenBruto =
     datos.resumen.trim() || filasActivas[0]?.texto.trim() || titulo;
@@ -84,6 +89,11 @@ export async function guardarArticuloGenerado(datos: {
     if (fuentesValidas.length >= 20) break;
   }
 
+  const notaHistorial =
+    enfoque === "divulgacion"
+      ? "Borrador de divulgación general generado desde NodoIA."
+      : "Borrador técnico generado desde NodoIA.";
+
   try {
     const articuloId = await insertarArticulo({
       titulo,
@@ -100,7 +110,7 @@ export async function guardarArticuloGenerado(datos: {
       "borrador",
       "asistido_ia",
       actor.id,
-      "Borrador generado desde el Generador Científico NodoIA.",
+      notaHistorial,
     );
 
     if (fuentesValidas.length > 0) {

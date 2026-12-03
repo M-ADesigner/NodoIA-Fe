@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { truncate } from "@/lib/seo/site";
-import { guardarArticuloGenerado } from "./actions";
+import { guardarArticuloGenerado, type EnfoqueRedaccion } from "./actions";
 
 interface FilaArticulo {
   parrafo_id: number;
@@ -23,6 +23,7 @@ interface RespuestaGenerador {
 
 export function GeneradorClient() {
   const [prompt, setPrompt] = useState("");
+  const [enfoque, setEnfoque] = useState<EnfoqueRedaccion>("divulgacion");
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function GeneradorClient() {
       const res = await fetch("/api/generar-articulo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, enfoque }),
       });
 
       const data = await res.json();
@@ -89,11 +90,19 @@ export function GeneradorClient() {
       const textoDe = (seccion: string) =>
         resultado.filas.find((f) => f.seccion === seccion)?.texto.trim() ?? "";
 
+      const filasSinTitulo = resultado.filas.filter(
+        (f) => f.seccion !== "TITULO",
+      );
+      const filasAprobadas = filasSinTitulo.filter((f) => f.aprobado);
+      const filasParaGuardar =
+        filasAprobadas.length > 0 ? filasAprobadas : filasSinTitulo;
+
       const respuesta = await guardarArticuloGenerado({
         titulo: textoDe("TITULO") || resultado.tema_limpio,
         resumen: truncate(textoDe("RESUMEN"), 400),
+        enfoque,
         // El título va en su propio campo: no se repite en el contenido.
-        filas: resultado.filas.filter((f) => f.seccion !== "TITULO"),
+        filas: filasParaGuardar,
         fuentes: resultado.fuentes,
       });
       if (respuesta.error) throw new Error(respuesta.error);
@@ -111,13 +120,17 @@ export function GeneradorClient() {
     }
   }
 
+  const totalAprobados =
+    resultado?.filas.filter((f) => f.seccion !== "TITULO" && f.aprobado)
+      .length ?? 0;
+
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-6">
       <header className="space-y-2">
-        <h1 className="text-3xl font-bold">Generador Científico NodoIA</h1>
+        <h1 className="text-3xl font-bold">Generador NodoIA</h1>
         <p className="text-gray-600">
-          Ingresa un tema de investigación para consultar OpenAlex, Semantic
-          Scholar, CrossRef y ArXiv y generar un artículo estructurado.
+          Ingresa un tema para consultar fuentes y redactar un artículo claro,
+          respaldado y accesible para público general o con enfoque técnico.
         </p>
       </header>
 
@@ -126,10 +139,20 @@ export function GeneradorClient() {
           type="text"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ej: texto sobre la música en el mundo moderno..."
+          placeholder="Ej: cómo afecta la IA generativa al trabajo diario..."
           className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:outline-none"
           disabled={cargando || guardando}
         />
+        <select
+          value={enfoque}
+          onChange={(e) => setEnfoque(e.target.value as EnfoqueRedaccion)}
+          disabled={cargando || guardando}
+          aria-label="Enfoque del artículo"
+          className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:outline-none"
+        >
+          <option value="divulgacion">Público general (divulgación)</option>
+          <option value="tecnico">Técnico / académico</option>
+        </select>
         <button
           type="submit"
           disabled={cargando || guardando || !prompt.trim()}
@@ -154,7 +177,14 @@ export function GeneradorClient() {
       {resultado && (
         <section className="space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-xl font-semibold">Vista previa y revisión</h2>
+            <div className="space-y-1">
+              <h2 className="text-xl font-semibold">Vista previa y revisión</h2>
+              <p className="text-sm text-gray-500">
+                {totalAprobados > 0
+                  ? `Se guardarán ${totalAprobados} párrafo(s) aprobados.`
+                  : "No marcaste párrafos aprobados: se guardarán todos los párrafos activos."}
+              </p>
+            </div>
             <button
               type="button"
               onClick={manejarAnadirArticulo}
@@ -174,12 +204,22 @@ export function GeneradorClient() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 rounded-lg border bg-gray-50 p-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 rounded-lg border bg-gray-50 p-4 md:grid-cols-4">
             <div>
               <span className="text-xs font-semibold text-gray-500 uppercase">
                 Tema interpretado
               </span>
               <p className="font-medium">{resultado.tema_limpio}</p>
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-gray-500 uppercase">
+                Enfoque
+              </span>
+              <p className="font-medium">
+                {enfoque === "divulgacion"
+                  ? "Público general (divulgación)"
+                  : "Técnico / académico"}
+              </p>
             </div>
             <div>
               <span className="text-xs font-semibold text-gray-500 uppercase">
