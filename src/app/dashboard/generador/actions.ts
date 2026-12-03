@@ -1,127 +1,139 @@
-"use server";
+import { NextResponse } from "next/server";
 
-import { revalidatePath } from "next/cache";
-import { requerirPermiso } from "@/lib/auth/session";
-import { normalizarUrl, type FuenteEntrada } from "@/lib/content/fuentes";
-import { componerContenido } from "@/lib/content/secciones";
-import { slugify } from "@/lib/content/slug";
-import {
-  cambiarEstadoArticulo,
-  insertarArticulo,
-  reemplazarFuentesDeArticulo,
-  slugEnUso,
-} from "@/lib/db/queries";
+type EnfoqueRedaccion = "divulgacion" | "tecnico";
 
-export type EnfoqueRedaccion = "divulgacion" | "tecnico";
+interface FuenteItem {
+  origen: string;
+  titulo: string;
+  url: string;
+  anio?: number;
+  resumen?: string;
+}
 
-export interface FilaGeneradaInput {
+interface FilaArticulo {
+  parrafo_id: number;
   seccion: string;
   texto: string;
   fuente_url: string;
   aprobado: boolean;
+  estado_revision: string;
 }
 
-export interface FuenteGeneradaInput {
-  origen: string;
-  titulo: string;
-  url: string;
+const ANIO_ACTUAL = new Date().getFullYear(); // 2026
+
+function construirSystemPrompt(enfoque: EnfoqueRedaccion): string {
+  if (enfoque === "tecnico") {
+    return `
+Eres un redactor técnico-académico. Sintetiza evidencia verificable de las fuentes provistas con precisión metodológica, sin inventar datos ni citar años futuros (${ANIO_ACTUAL} como máximo).
+Devuelve JSON válido con: tema_limpio, keywords_en, filas (parrafo_id, seccion, texto, fuente_url, aprobado, estado_revision).
+`.trim();
+  }
+
+  return `
+Eres un editor de divulgación para público general (personas sin formación técnica ni académica).
+Tu objetivo es explicar temas de tecnología y trabajo cotidiano con claridad, calidez y utilidad práctica.
+
+REGLAS OBLIGATORIAS PARA DIVULGACIÓN:
+1. CERO JERGA SIN TRADUCIR: Evita términos académicos o estadísticos duros ("ansiedad algorítmica", "captura contable", "puntos logarítmicos", "TAM-SRL", "bootstrap", "regresión logística", "sistemas legados", "gobernanza ética"). Si mencionas un concepto, exprésalo en lenguaje cotidiano (por ejemplo, "dudas sobre quién se queda con las ganancias" o "programas antiguos difíciles de conectar").
+2. PROHIBIDO REPETIR DATOS O ESTUDIOS: Cada cifra, ejemplo o estudio debe aparecer en UNA sola sección. No repitas las mismas estadísticas ni los mismos ejemplos entre secciones.
+3. ESTRUCTURA CON SENTIDO PRÁCTICO: Organiza las filas en secciones claras y distintas, por ejemplo:
+   - TITULO: un título directo y atractivo para público general (sin subtítulos académicos pesados).
+   - RESUMEN: qué cambia en la vida o el trabajo diario y qué conviene saber en 3-4 líneas.
+   - QUE_CAMBIA: cómo se usa en el día a día con ejemplos concretos y cercanos.
+   - LO_BUENO: beneficios reales (ahorro de tiempo, apoyo en tareas repetitivas, aprendizaje más rápido).
+   - CUIDADOS_Y_LIMITES: riesgos cotidianos (errores, privacidad, dependencia, falta de capacitación o brecha entre quienes mandan y quienes ejecutan).
+   - COMO_EMPEZAR: pasos simples y prudentes para probarlo sin exponerse.
+4. COHERENCIA DE FECHAS Y FUENTES: Nunca cites estudios con año posterior a ${ANIO_ACTUAL}. Si una fuente trata de un sector específico (por ejemplo, tecnología/IT o grandes empresas), acláralo con honestidad en vez de forzarlo como si aplicara igual a todos los rubros.
+5. USA SOLO LAS FUENTES ENTREGADAS: Asigna a cada fila una fuente_url real de la lista proporcionada. No inventes URLs ni cifras.
+
+Responde ÚNICAMENTE con un JSON válido con esta forma:
+{
+  "tema_limpio": "string",
+  "keywords_en": "string",
+  "filas": [
+    {
+      "parrafo_id": 1,
+      "seccion": "TITULO",
+      "texto": "string",
+      "fuente_url": "string",
+      "aprobado": false,
+      "estado_revision": "Pendiente de revisión"
+    }
+  ]
+}
+`.trim();
 }
 
-export type GuardarGeneradoState = {
-  ok?: boolean;
-  error?: string;
-};
-
-async function slugDisponible(titulo: string) {
-  const base = slugify(titulo) || "articulo";
-  let slug = base;
-  for (let n = 2; await slugEnUso(slug); n++) slug = `${base}-${n}`;
-  return slug;
-}
-
-export async function guardarArticuloGenerado(datos: {
-  titulo: string;
-  resumen: string;
-  enfoque?: EnfoqueRedaccion;
-  filas: FilaGeneradaInput[];
-  fuentes: FuenteGeneradaInput[];
-}): Promise<GuardarGeneradoState> {
-  const actor = await requerirPermiso("gestionar_contenido");
-
-  const titulo = datos.titulo.trim().slice(0, 160);
-  if (titulo.length < 5) {
-    return { error: "El título generado es demasiado corto." };
-  }
-
-  const filasActivas = datos.filas.filter((f) => f.texto.trim().length > 0);
-  if (filasActivas.length === 0) {
-    return { error: "No hay párrafos válidos para guardar." };
-  }
-
-  const enfoque: EnfoqueRedaccion = datos.enfoque ?? "divulgacion";
-
-  const resumenBruto =
-    datos.resumen.trim() || filasActivas[0]?.texto.trim() || titulo;
-  const resumen =
-    resumenBruto.length >= 10
-      ? resumenBruto.slice(0, 400)
-      : `${resumenBruto} — Artículo generado con asistencia de IA.`.slice(
-          0,
-          400,
-        );
-
-  const contenido = componerContenido(filasActivas).slice(0, 50_000);
-
-  const fuentesValidas: FuenteEntrada[] = [];
-  const urlsVistas = new Set<string>();
-  for (const f of datos.fuentes) {
-    const urlNorm = normalizarUrl(f.url);
-    if (!urlNorm || urlsVistas.has(urlNorm)) continue;
-    urlsVistas.add(urlNorm);
-    const tituloFuente = f.titulo.trim().slice(0, 200);
-    if (tituloFuente.length < 3) continue;
-    fuentesValidas.push({
-      titulo: tituloFuente,
-      url: urlNorm,
-      tipo: "Estudio",
-      organismo: f.origen.trim().slice(0, 120) || undefined,
-    });
-    if (fuentesValidas.length >= 20) break;
-  }
-
-  const notaHistorial =
-    enfoque === "divulgacion"
-      ? "Borrador de divulgación general generado desde NodoIA."
-      : "Borrador técnico generado desde NodoIA.";
-
+export async function POST(req: Request) {
   try {
-    const articuloId = await insertarArticulo({
-      titulo,
-      categoria: "Artículo",
-      resumen,
-      contenido,
-      slug: await slugDisponible(titulo),
-      autorId: actor.id,
-    });
+    const body = await req.json();
+    const prompt = String(body?.prompt ?? "").trim();
+    const enfoque: EnfoqueRedaccion =
+      body?.enfoque === "tecnico" ? "tecnico" : "divulgacion";
 
-    // Marca el registro en historial como asistido por IA
-    await cambiarEstadoArticulo(
-      articuloId,
-      "borrador",
-      "asistido_ia",
-      actor.id,
-      notaHistorial,
+    if (!prompt) {
+      return NextResponse.json(
+        { error: "Debes ingresar un tema." },
+        { status: 400 },
+      );
+    }
+
+    // 1. Reemplaza esto por tu lógica real de extracción de keywords y consulta a
+    //    OpenAlex, Semantic Scholar, CrossRef y ArXiv.
+    const temaLimpio = prompt;
+    const keywordsEn = prompt;
+    const fuentesCrudas: FuenteItem[] = [];
+
+    // Filtra años futuros si vienen en los metadatos de la fuente
+    const fuentesFiltradas = fuentesCrudas.filter(
+      (f) => !f.anio || f.anio <= ANIO_ACTUAL,
     );
 
-    if (fuentesValidas.length > 0) {
-      await reemplazarFuentesDeArticulo(articuloId, fuentesValidas, actor.id);
-    }
-  } catch {
-    return {
-      error: "No se pudo guardar el borrador generado en la base de datos.",
-    };
-  }
+    const urlsValidas = new Set(
+      fuentesFiltradas.map((f) => f.url).filter(Boolean),
+    );
+    const fuentePorDefecto =
+      fuentesFiltradas[0]?.url ?? "https://openalex.org";
 
-  revalidatePath("/dashboard/contenido");
-  return { ok: true };
+    // 2. Reemplaza esto por tu llamada real al modelo de lenguaje usando
+    //    construirSystemPrompt(enfoque) y el contexto de fuentesFiltradas.
+    const respuestaModelo: {
+      tema_limpio?: string;
+      keywords_en?: string;
+      filas?: FilaArticulo[];
+    } = {
+      tema_limpio: temaLimpio,
+      keywords_en: keywordsEn,
+      filas: [],
+    };
+
+    const filasSaneadas: FilaArticulo[] = (respuestaModelo.filas ?? []).map(
+      (fila, idx) => ({
+        parrafo_id: fila.parrafo_id ?? idx + 1,
+        seccion: String(fila.seccion ?? "CONTENIDO").trim(),
+        texto: String(fila.texto ?? "").trim(),
+        fuente_url: urlsValidas.has(fila.fuente_url)
+          ? fila.fuente_url
+          : fuentePorDefecto,
+        aprobado: Boolean(fila.aprobado),
+        estado_revision: fila.aprobado ? "Aprobado" : "Pendiente de revisión",
+      }),
+    );
+
+    return NextResponse.json({
+      tema_limpio: respuestaModelo.tema_limpio || temaLimpio,
+      keywords_en: respuestaModelo.keywords_en || keywordsEn,
+      total_fuentes: fuentesFiltradas.length,
+      fuentes: fuentesFiltradas.map(({ origen, titulo, url }) => ({
+        origen,
+        titulo,
+        url,
+      })),
+      filas: filasSaneadas,
+    });
+  } catch (err: unknown) {
+    const mensaje =
+      err instanceof Error ? err.message : "Error al generar el artículo";
+    return NextResponse.json({ error: mensaje }, { status: 500 });
+  }
 }
