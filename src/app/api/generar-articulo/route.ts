@@ -16,39 +16,72 @@ interface ParrafoArticulo {
   fuente_url: string;
 }
 
+// Groq a veces no logra producir un JSON válido (json_validate_failed). Es
+// intermitente: se reintenta antes de dar la petición por fallida.
+class ErrorJson extends Error {}
+
+async function pedirJsonGroq(cuerpo: object, apiKey: string, intentos = 3) {
+  let motivo = "";
+  for (let intento = 1; intento <= intentos; intento++) {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(cuerpo),
+    });
+
+    const data = await res.json();
+    // Otros errores (clave inválida, límite de uso) no se arreglan reintentando.
+    if (data.error && data.error.code !== "json_validate_failed") {
+      throw new Error(data.error.message);
+    }
+    if (!data.error) {
+      try {
+        return JSON.parse(data.choices[0].message.content);
+      } catch {
+        motivo = "la respuesta llegó incompleta";
+        continue;
+      }
+    }
+    motivo = data.error.message;
+  }
+  throw new ErrorJson(motivo);
+}
+
 async function interpretarPromptUsuario(inputUsuario: string, apiKey: string) {
   const promptSistema = `
     Eres un bibliotecario científico experto. Analiza la petición informal de un usuario y extrae:
     1. "tema_limpio": El tema central redactado de forma formal y académica en español (elimina muletillas como "dame un texto sobre" o "quiero saber de").
-    2. "keywords_en": De 3 a 4 palabras clave técnicas en INGLÉS ideales para buscar artículos en revistas científicas internacionales (separadas por espacios, sin operadores booleanos).
+    2. "query_en": De 3 a 4 palabras clave técnicas en INGLÉS ideales para buscar artículos en revistas científicas internacionales (separadas por espacios, sin operadores booleanos).
 
     Responde ÚNICAMENTE con un objeto JSON válido:
     {"tema_limpio": "...", "query_en": "..."}
   `;
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "openai/gpt-oss-20b",
-      messages: [
-        { role: "system", content: promptSistema },
-        { role: "user", content: inputUsuario },
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.1,
-    }),
-  });
-
-  const data = await res.json();
-  if (data.error) {
-    throw new Error(`Error interpretando prompt: ${data.error.message}`);
+  let resultado: Record<string, string> = {};
+  try {
+    resultado = await pedirJsonGroq(
+      {
+        model: "openai/gpt-oss-20b",
+        messages: [
+          { role: "system", content: promptSistema },
+          { role: "user", content: inputUsuario },
+        ],
+        response_format: { type: "json_object" },
+        reasoning_effort: "low",
+        temperature: 0.1,
+      },
+      apiKey,
+    );
+  } catch (error) {
+    // Este paso solo mejora la búsqueda: si falla el JSON, se usa lo escrito.
+    if (!(error instanceof ErrorJson)) {
+      throw new Error(`Error interpretando prompt: ${(error as Error).message}`);
+    }
   }
 
-  const resultado = JSON.parse(data.choices[0].message.content);
   return {
     tema_limpio: resultado.tema_limpio || inputUsuario,
     keywords_en: resultado.query_en || resultado.keywords_en || inputUsuario,
@@ -224,30 +257,25 @@ async function llamarBloqueGroq(
     ${estructuraJson}
   `;
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "openai/gpt-oss-120b",
-      messages: [
-        { role: "system", content: promptSistema },
-        { role: "user", content: `Tema del artículo: ${temaLimpio}\n\nBase bibliográfica recopilada:\n${contexto}` },
-      ],
-      response_format: { type: "json_object" },
-      reasoning_effort: "low",
-      temperature: 0.1,
-      max_completion_tokens: 4500,
-    }),
-  });
-
-  const data = await res.json();
-  if (data.error) {
-    throw new Error(`Error Groq: ${data.error.message}`);
+  try {
+    return await pedirJsonGroq(
+      {
+        model: "openai/gpt-oss-120b",
+        messages: [
+          { role: "system", content: promptSistema },
+          { role: "user", content: `Tema del artículo: ${temaLimpio}\n\nBase bibliográfica recopilada:\n${contexto}` },
+        ],
+        response_format: { type: "json_object" },
+        reasoning_effort: "low",
+        temperature: 0.1,
+        max_completion_tokens: 4500,
+      },
+      apiKey,
+      2,
+    );
+  } catch (error) {
+    throw new Error(`Error Groq: ${(error as Error).message}`);
   }
-  return JSON.parse(data.choices[0].message.content);
 }
 
 export async function POST(request: Request) {
