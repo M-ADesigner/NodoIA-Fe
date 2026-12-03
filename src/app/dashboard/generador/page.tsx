@@ -21,7 +21,9 @@ interface RespuestaGenerador {
 export function GeneradorClient() {
   const [prompt, setPrompt] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
   const [resultado, setResultado] = useState<RespuestaGenerador | null>(null);
 
   async function manejarEnvio(e: React.FormEvent) {
@@ -30,6 +32,7 @@ export function GeneradorClient() {
 
     setCargando(true);
     setError(null);
+    setMensajeGuardado(null);
     setResultado(null);
 
     try {
@@ -68,6 +71,40 @@ export function GeneradorClient() {
     });
   }
 
+  async function manejarAnadirArticulo() {
+    if (!resultado || guardando) return;
+
+    setGuardando(true);
+    setError(null);
+    setMensajeGuardado(null);
+
+    try {
+      // Conecta aquí tu Server Action o endpoint (ej. await guardarArticulo(resultado) o POST /api/articulos)
+      const res = await fetch("/api/articulos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt_original: prompt,
+          tema_limpio: resultado.tema_limpio,
+          keywords_en: resultado.keywords_en,
+          total_fuentes: resultado.total_fuentes,
+          filas: resultado.filas,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo añadir el artículo");
+      }
+
+      setMensajeGuardado("Artículo añadido correctamente.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Error al añadir el artículo");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-8">
       <header className="space-y-2">
@@ -84,11 +121,11 @@ export function GeneradorClient() {
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Ej: texto sobre la música en el mundo moderno..."
           className="flex-1 border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue-600"
-          disabled={cargando}
+          disabled={cargando || guardando}
         />
         <button
           type="submit"
-          disabled={cargando || !prompt.trim()}
+          disabled={cargando || guardando || !prompt.trim()}
           className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-medium px-6 py-3 rounded-lg transition"
         >
           {cargando ? "Investigando y redactando..." : "Generar artículo"}
@@ -101,8 +138,26 @@ export function GeneradorClient() {
         </div>
       )}
 
+      {mensajeGuardado && (
+        <div className="p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg">
+          {mensajeGuardado}
+        </div>
+      )}
+
       {resultado && (
         <section className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <h2 className="text-xl font-semibold">Vista previa y revisión</h2>
+            <button
+              type="button"
+              onClick={manejarAnadirArticulo}
+              disabled={guardando || cargando || resultado.filas.length === 0}
+              className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 text-white font-medium px-5 py-2.5 rounded-lg transition self-start sm:self-auto"
+            >
+              {guardando ? "Añadiendo artículo..." : "Añadir artículo"}
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border">
             <div>
               <span className="text-xs font-semibold uppercase text-gray-500">Tema interpretado</span>
