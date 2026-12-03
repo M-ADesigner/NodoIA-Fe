@@ -1,0 +1,257 @@
+"use client";
+
+import { useState } from "react";
+import { truncate } from "@/lib/seo/site";
+import { guardarArticuloGenerado } from "./actions";
+
+interface FilaArticulo {
+  parrafo_id: number;
+  seccion: string;
+  texto: string;
+  fuente_url: string;
+  aprobado: boolean;
+  estado_revision: string;
+}
+
+interface RespuestaGenerador {
+  tema_limpio: string;
+  keywords_en: string;
+  total_fuentes: number;
+  fuentes: { origen: string; titulo: string; url: string }[];
+  filas: FilaArticulo[];
+}
+
+export function GeneradorClient() {
+  const [prompt, setPrompt] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState(false);
+  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<RespuestaGenerador | null>(null);
+
+  async function manejarEnvio(e: React.FormEvent) {
+    e.preventDefault();
+    if (!prompt.trim()) return;
+
+    setCargando(true);
+    setError(null);
+    setMensajeGuardado(null);
+    setGuardado(false);
+    setResultado(null);
+
+    try {
+      const res = await fetch("/api/generar-articulo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Error al generar el artículo");
+      }
+
+      setResultado(data);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Error inesperado");
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  function alternarAprobacion(id: number) {
+    if (!resultado) return;
+    setResultado({
+      ...resultado,
+      filas: resultado.filas.map((fila) =>
+        fila.parrafo_id === id
+          ? {
+              ...fila,
+              aprobado: !fila.aprobado,
+              estado_revision: !fila.aprobado
+                ? "Aprobado"
+                : "Pendiente de revisión",
+            }
+          : fila,
+      ),
+    });
+  }
+
+  async function manejarAnadirArticulo() {
+    if (!resultado || guardando || guardado) return;
+
+    setGuardando(true);
+    setError(null);
+    setMensajeGuardado(null);
+
+    try {
+      const textoDe = (seccion: string) =>
+        resultado.filas.find((f) => f.seccion === seccion)?.texto.trim() ?? "";
+
+      const respuesta = await guardarArticuloGenerado({
+        titulo: textoDe("TITULO") || resultado.tema_limpio,
+        resumen: truncate(textoDe("RESUMEN"), 400),
+        // El título va en su propio campo: no se repite en el contenido.
+        filas: resultado.filas.filter((f) => f.seccion !== "TITULO"),
+        fuentes: resultado.fuentes,
+      });
+      if (respuesta.error) throw new Error(respuesta.error);
+
+      setGuardado(true);
+      setMensajeGuardado(
+        "Artículo añadido. Lo encuentras en Contenido, como «Asistido por IA».",
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Error al añadir el artículo",
+      );
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-8 p-6">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-bold">Generador Científico NodoIA</h1>
+        <p className="text-gray-600">
+          Ingresa un tema de investigación para consultar OpenAlex, Semantic
+          Scholar, CrossRef y ArXiv y generar un artículo estructurado.
+        </p>
+      </header>
+
+      <form onSubmit={manejarEnvio} className="flex flex-col gap-3 sm:flex-row">
+        <input
+          type="text"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="Ej: texto sobre la música en el mundo moderno..."
+          className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:outline-none"
+          disabled={cargando || guardando}
+        />
+        <button
+          type="submit"
+          disabled={cargando || guardando || !prompt.trim()}
+          className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition hover:bg-blue-700 disabled:bg-gray-400"
+        >
+          {cargando ? "Investigando y redactando..." : "Generar artículo"}
+        </button>
+      </form>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+          {error}
+        </div>
+      )}
+
+      {mensajeGuardado && (
+        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">
+          {mensajeGuardado}
+        </div>
+      )}
+
+      {resultado && (
+        <section className="space-y-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-xl font-semibold">Vista previa y revisión</h2>
+            <button
+              type="button"
+              onClick={manejarAnadirArticulo}
+              disabled={
+                guardando ||
+                guardado ||
+                cargando ||
+                resultado.filas.length === 0
+              }
+              className="self-start rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white transition hover:bg-emerald-700 disabled:bg-gray-400 sm:self-auto"
+            >
+              {guardando
+                ? "Añadiendo artículo..."
+                : guardado
+                  ? "Artículo añadido"
+                  : "Añadir artículo"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 rounded-lg border bg-gray-50 p-4 md:grid-cols-3">
+            <div>
+              <span className="text-xs font-semibold text-gray-500 uppercase">
+                Tema interpretado
+              </span>
+              <p className="font-medium">{resultado.tema_limpio}</p>
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-gray-500 uppercase">
+                Keywords (EN)
+              </span>
+              <p className="font-mono text-sm">{resultado.keywords_en}</p>
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-gray-500 uppercase">
+                Métricas
+              </span>
+              <p className="font-medium">
+                {resultado.filas.length} párrafos · {resultado.total_fuentes}{" "}
+                fuentes únicas
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead className="border-b bg-gray-100">
+                <tr>
+                  <th className="p-3 font-semibold">#</th>
+                  <th className="p-3 font-semibold">Sección</th>
+                  <th className="p-3 font-semibold">Texto generado</th>
+                  <th className="p-3 font-semibold">Fuente</th>
+                  <th className="p-3 font-semibold">Revisión</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {resultado.filas.map((fila) => (
+                  <tr
+                    key={fila.parrafo_id}
+                    className="align-top hover:bg-gray-50"
+                  >
+                    <td className="p-3 font-mono text-gray-500">
+                      {fila.parrafo_id}
+                    </td>
+                    <td className="p-3 font-semibold whitespace-nowrap">
+                      {fila.seccion}
+                    </td>
+                    <td className="p-3 leading-relaxed">{fila.texto}</td>
+                    <td className="p-3">
+                      <a
+                        href={fila.fuente_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-all text-blue-600 underline"
+                      >
+                        Ver fuente
+                      </a>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => alternarAprobacion(fila.parrafo_id)}
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${
+                          fila.aprobado
+                            ? "bg-green-100 text-green-800"
+                            : "bg-yellow-100 text-yellow-800"
+                        }`}
+                      >
+                        {fila.estado_revision}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

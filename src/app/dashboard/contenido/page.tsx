@@ -1,4 +1,5 @@
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+import { buttonClasses } from "@/components/ui/Button";
 import { ContenidoTable } from "@/components/content/ContenidoTable";
 import { requerirPermiso } from "@/lib/auth/session";
 import {
@@ -47,13 +48,15 @@ export default async function ContenidoPage() {
             Asistente de IA
           </p>
           <p className="text-ink text-base">
-            Aún no está configurado: el proveedor y las tareas se definen con la
-            CCHIA. Aquí aparecerán las sugerencias de redacción y resumen.
+            Genera un borrador con fuentes académicas a partir de un tema.
           </p>
         </div>
-        <Button variant="outline" className="shrink-0" disabled>
+        <Link
+          href="/dashboard/generador"
+          className={buttonClasses("outline", "shrink-0")}
+        >
           Generar
-        </Button>
+        </Link>
       </div>
 
       <section className="flex flex-col gap-4">

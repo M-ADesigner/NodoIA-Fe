@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { tienePermiso } from "@/lib/auth/roles";
+import { usuarioActual } from "@/lib/auth/session";
 
 export const maxDuration = 60;
 
@@ -250,6 +252,15 @@ async function llamarBloqueGroq(
 
 export async function POST(request: Request) {
   try {
+    // El proxy no cubre /api: la sesión y el permiso se exigen aquí.
+    const usuario = await usuarioActual();
+    if (!usuario) {
+      return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
+    }
+    if (!tienePermiso(usuario.rol, "gestionar_contenido")) {
+      return NextResponse.json({ error: "No tienes permiso para generar artículos." }, { status: 403 });
+    }
+
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       return NextResponse.json(

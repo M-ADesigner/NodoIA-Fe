@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
 import { CompartirArticulo } from "@/components/content/CompartirArticulo";
 import { ListaFuentes } from "@/components/content/ListaFuentes";
 import { buttonClasses } from "@/components/ui/Button";
@@ -11,6 +12,7 @@ import {
   fuentesDeArticulo,
 } from "@/lib/db/queries";
 import { fechaLarga, minutosDeLectura, mismoDia } from "@/lib/content/fecha";
+import { tieneResumen } from "@/lib/content/secciones";
 import { articuloLd, JsonLd, migasDePanLd } from "@/lib/seo/json-ld";
 import { construirMetadata } from "@/lib/seo/metadata";
 import {
@@ -59,6 +61,8 @@ export default async function ArticuloPage(
     articulosRelacionados(articulo.slug, 2),
     fuentesDeArticulo(articulo.id),
   ]);
+
+  const conResumen = tieneResumen(articulo.contenido);
 
   return (
     <main id="contenido" className="flex flex-1 flex-col">
@@ -126,27 +130,24 @@ export default async function ArticuloPage(
                   </span>
                 )}
               <span>
-                · {minutosDeLectura(articulo.resumen, articulo.contenido)} min
-                de lectura
+                ·{" "}
+                {minutosDeLectura(
+                  conResumen ? "" : articulo.resumen,
+                  articulo.contenido,
+                )}{" "}
+                min de lectura
               </span>
               <span>· {SITE_LEGAL_NAME}</span>
             </div>
 
-            <p className="font-heading text-navy-800 mt-6 text-[22px] leading-[1.5] font-semibold">
-              {articulo.resumen}
-            </p>
+            {/* Si el contenido trae su sección Resumen, no se repite arriba. */}
+            {!conResumen && (
+              <p className="font-heading text-navy-800 mt-6 text-[22px] leading-[1.5] font-semibold">
+                {articulo.resumen}
+              </p>
+            )}
 
-            {articulo.contenido
-              .split(/\n\s*\n/)
-              .filter((parrafo) => parrafo.trim())
-              .map((parrafo, i) => (
-                <p
-                  key={i}
-                  className="mt-5 text-[17px] leading-relaxed whitespace-pre-line text-slate-700"
-                >
-                  {parrafo.trim()}
-                </p>
-              ))}
+            <ContenidoArticulo contenido={articulo.contenido} />
 
             <div className="border-border mt-10 border-t pt-6">
               <CompartirArticulo
@@ -200,14 +201,12 @@ export default async function ArticuloPage(
                 Eventos exclusivos, networking con expertos y recursos para tu
                 organización.
               </p>
-              <a
+              <Link
                 href={HAZTE_SOCIO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
                 className={buttonClasses("accent", "mt-5 min-h-12")}
               >
                 Hazte socio
-              </a>
+              </Link>
             </div>
 
             {relacionados.length > 0 && (

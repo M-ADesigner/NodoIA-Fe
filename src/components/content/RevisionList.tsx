@@ -8,6 +8,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Field } from "@/components/ui/Field";
+import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
 import { EstadoBadge } from "@/components/content/EstadoBadge";
 import { HistorialRevisiones } from "@/components/content/HistorialRevisiones";
 import { ListaFuentes } from "@/components/content/ListaFuentes";
@@ -113,8 +114,8 @@ function ConfirmarDecision({
             <dt className="text-ink/50 text-xs font-medium tracking-wide uppercase">
               Contenido
             </dt>
-            <dd className="text-ink max-h-56 overflow-y-auto leading-relaxed whitespace-pre-line">
-              {articulo.contenido}
+            <dd className="max-h-56 overflow-y-auto">
+              <ContenidoArticulo contenido={articulo.contenido} />
             </dd>
           </div>
         )}

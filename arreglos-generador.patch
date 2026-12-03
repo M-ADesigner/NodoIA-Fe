@@ -1,0 +1,947 @@
+diff --git a/.env.example b/.env.example
+index 9d82af4..a4b3c3f 100644
+--- a/.env.example
++++ b/.env.example
+@@ -18,6 +18,9 @@ RESEND_API_KEY=
+ # Resend. Con dominio verificado: "NodoIA <no-responder@tudominio.cl>".
+ EMAIL_FROM=
+ 
++# Generador de artículos (https://console.groq.com/keys)
++GROQ_API_KEY=
++
+ # Content-Security-Policy: por defecto solo reporta (consola del navegador).
+ # Con true se aplica de verdad.
+ CSP_ENFORCE=false
+diff --git a/src/app/(public)/articulos/[slug]/page.tsx b/src/app/(public)/articulos/[slug]/page.tsx
+index baef099..0a0ddbe 100644
+--- a/src/app/(public)/articulos/[slug]/page.tsx
++++ b/src/app/(public)/articulos/[slug]/page.tsx
+@@ -1,6 +1,7 @@
+ import type { Metadata } from "next";
+ import Link from "next/link";
+ import { notFound } from "next/navigation";
++import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
+ import { CompartirArticulo } from "@/components/content/CompartirArticulo";
+ import { ListaFuentes } from "@/components/content/ListaFuentes";
+ import { buttonClasses } from "@/components/ui/Button";
+@@ -11,6 +12,7 @@ import {
+   fuentesDeArticulo,
+ } from "@/lib/db/queries";
+ import { fechaLarga, minutosDeLectura, mismoDia } from "@/lib/content/fecha";
++import { tieneResumen } from "@/lib/content/secciones";
+ import { articuloLd, JsonLd, migasDePanLd } from "@/lib/seo/json-ld";
+ import { construirMetadata } from "@/lib/seo/metadata";
+ import {
+@@ -60,6 +62,8 @@ export default async function ArticuloPage(
+     fuentesDeArticulo(articulo.id),
+   ]);
+ 
++  const conResumen = tieneResumen(articulo.contenido);
++
+   return (
+     <main id="contenido" className="flex flex-1 flex-col">
+       <JsonLd
+@@ -126,27 +130,24 @@ export default async function ArticuloPage(
+                   </span>
+                 )}
+               <span>
+-                · {minutosDeLectura(articulo.resumen, articulo.contenido)} min
+-                de lectura
++                ·{" "}
++                {minutosDeLectura(
++                  conResumen ? "" : articulo.resumen,
++                  articulo.contenido,
++                )}{" "}
++                min de lectura
+               </span>
+               <span>· {SITE_LEGAL_NAME}</span>
+             </div>
+ 
+-            <p className="font-heading text-navy-800 mt-6 text-[22px] leading-[1.5] font-semibold">
+-              {articulo.resumen}
+-            </p>
+-
+-            {articulo.contenido
+-              .split(/\n\s*\n/)
+-              .filter((parrafo) => parrafo.trim())
+-              .map((parrafo, i) => (
+-                <p
+-                  key={i}
+-                  className="mt-5 text-[17px] leading-relaxed whitespace-pre-line text-slate-700"
+-                >
+-                  {parrafo.trim()}
+-                </p>
+-              ))}
++            {/* Si el contenido trae su sección Resumen, no se repite arriba. */}
++            {!conResumen && (
++              <p className="font-heading text-navy-800 mt-6 text-[22px] leading-[1.5] font-semibold">
++                {articulo.resumen}
++              </p>
++            )}
++
++            <ContenidoArticulo contenido={articulo.contenido} />
+ 
+             <div className="border-border mt-10 border-t pt-6">
+               <CompartirArticulo
+@@ -200,14 +201,12 @@ export default async function ArticuloPage(
+                 Eventos exclusivos, networking con expertos y recursos para tu
+                 organización.
+               </p>
+-              <a
++              <Link
+                 href={HAZTE_SOCIO_URL}
+-                target="_blank"
+-                rel="noopener noreferrer"
+                 className={buttonClasses("accent", "mt-5 min-h-12")}
+               >
+                 Hazte socio
+-              </a>
++              </Link>
+             </div>
+ 
+             {relacionados.length > 0 && (
+diff --git a/src/app/(public)/layout.tsx b/src/app/(public)/layout.tsx
+index 77fd437..1d58f78 100644
+--- a/src/app/(public)/layout.tsx
++++ b/src/app/(public)/layout.tsx
+@@ -51,14 +51,12 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
+               </ul>
+             </nav>
+ 
+-            <a
++            <Link
+               href={HAZTE_SOCIO_URL}
+-              target="_blank"
+-              rel="noopener noreferrer"
+               className={buttonClasses("primary", "min-h-11 px-6 py-2")}
+             >
+               Hazte socio
+-            </a>
++            </Link>
+           </div>
+         </div>
+       </header>
+diff --git a/src/app/(public)/page.tsx b/src/app/(public)/page.tsx
+index f29dd04..b2f41ea 100644
+--- a/src/app/(public)/page.tsx
++++ b/src/app/(public)/page.tsx
+@@ -94,14 +94,12 @@ export default async function Home() {
+               transforma el futuro con nosotros.
+             </p>
+             <div className="mt-9 flex flex-wrap gap-3.5">
+-              <a
++              <Link
+                 href={HAZTE_SOCIO_URL}
+-                target="_blank"
+-                rel="noopener noreferrer"
+                 className={buttonClasses("accent", "px-8")}
+               >
+                 Hazte socio
+-              </a>
++              </Link>
+               <Link
+                 href="/articulos"
+                 className={buttonClasses("ghost", "px-8")}
+@@ -220,14 +218,12 @@ export default async function Home() {
+                 y capacitaciones.
+               </p>
+             </div>
+-            <a
++            <Link
+               href={HAZTE_SOCIO_URL}
+-              target="_blank"
+-              rel="noopener noreferrer"
+               className={buttonClasses("accent", "min-h-[54px] px-9")}
+             >
+               Hazte socio
+-            </a>
++            </Link>
+           </div>
+         </div>
+       </section>
+diff --git a/src/app/api/generar-articulo/route.ts b/src/app/api/generar-articulo/route.ts
+index c28eb0d..4898014 100644
+--- a/src/app/api/generar-articulo/route.ts
++++ b/src/app/api/generar-articulo/route.ts
+@@ -1,4 +1,6 @@
+ import { NextResponse } from "next/server";
++import { tienePermiso } from "@/lib/auth/roles";
++import { usuarioActual } from "@/lib/auth/session";
+ 
+ export const maxDuration = 60;
+ 
+@@ -250,6 +252,15 @@ async function llamarBloqueGroq(
+ 
+ export async function POST(request: Request) {
+   try {
++    // El proxy no cubre /api: la sesión y el permiso se exigen aquí.
++    const usuario = await usuarioActual();
++    if (!usuario) {
++      return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
++    }
++    if (!tienePermiso(usuario.rol, "gestionar_contenido")) {
++      return NextResponse.json({ error: "No tienes permiso para generar artículos." }, { status: 403 });
++    }
++
+     const apiKey = process.env.GROQ_API_KEY;
+     if (!apiKey) {
+       return NextResponse.json(
+diff --git a/src/app/dashboard/contenido/page.tsx b/src/app/dashboard/contenido/page.tsx
+index 0a09829..81015f2 100644
+--- a/src/app/dashboard/contenido/page.tsx
++++ b/src/app/dashboard/contenido/page.tsx
+@@ -1,4 +1,5 @@
+-import { Button } from "@/components/ui/Button";
++import Link from "next/link";
++import { buttonClasses } from "@/components/ui/Button";
+ import { ContenidoTable } from "@/components/content/ContenidoTable";
+ import { requerirPermiso } from "@/lib/auth/session";
+ import {
+@@ -47,13 +48,15 @@ export default async function ContenidoPage() {
+             Asistente de IA
+           </p>
+           <p className="text-ink text-base">
+-            Aún no está configurado: el proveedor y las tareas se definen con la
+-            CCHIA. Aquí aparecerán las sugerencias de redacción y resumen.
++            Genera un borrador con fuentes académicas a partir de un tema.
+           </p>
+         </div>
+-        <Button variant="outline" className="shrink-0" disabled>
++        <Link
++          href="/dashboard/generador"
++          className={buttonClasses("outline", "shrink-0")}
++        >
+           Generar
+-        </Button>
++        </Link>
+       </div>
+ 
+       <section className="flex flex-col gap-4">
+diff --git a/src/app/dashboard/generador/GeneradorClient.tsx b/src/app/dashboard/generador/GeneradorClient.tsx
+new file mode 100644
+index 0000000..44be5da
+--- /dev/null
++++ b/src/app/dashboard/generador/GeneradorClient.tsx
+@@ -0,0 +1,257 @@
++"use client";
++
++import { useState } from "react";
++import { truncate } from "@/lib/seo/site";
++import { guardarArticuloGenerado } from "./actions";
++
++interface FilaArticulo {
++  parrafo_id: number;
++  seccion: string;
++  texto: string;
++  fuente_url: string;
++  aprobado: boolean;
++  estado_revision: string;
++}
++
++interface RespuestaGenerador {
++  tema_limpio: string;
++  keywords_en: string;
++  total_fuentes: number;
++  fuentes: { origen: string; titulo: string; url: string }[];
++  filas: FilaArticulo[];
++}
++
++export function GeneradorClient() {
++  const [prompt, setPrompt] = useState("");
++  const [cargando, setCargando] = useState(false);
++  const [guardando, setGuardando] = useState(false);
++  const [error, setError] = useState<string | null>(null);
++  const [guardado, setGuardado] = useState(false);
++  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
++  const [resultado, setResultado] = useState<RespuestaGenerador | null>(null);
++
++  async function manejarEnvio(e: React.FormEvent) {
++    e.preventDefault();
++    if (!prompt.trim()) return;
++
++    setCargando(true);
++    setError(null);
++    setMensajeGuardado(null);
++    setGuardado(false);
++    setResultado(null);
++
++    try {
++      const res = await fetch("/api/generar-articulo", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({ prompt }),
++      });
++
++      const data = await res.json();
++      if (!res.ok) {
++        throw new Error(data.error || "Error al generar el artículo");
++      }
++
++      setResultado(data);
++    } catch (err: unknown) {
++      setError(err instanceof Error ? err.message : "Error inesperado");
++    } finally {
++      setCargando(false);
++    }
++  }
++
++  function alternarAprobacion(id: number) {
++    if (!resultado) return;
++    setResultado({
++      ...resultado,
++      filas: resultado.filas.map((fila) =>
++        fila.parrafo_id === id
++          ? {
++              ...fila,
++              aprobado: !fila.aprobado,
++              estado_revision: !fila.aprobado
++                ? "Aprobado"
++                : "Pendiente de revisión",
++            }
++          : fila,
++      ),
++    });
++  }
++
++  async function manejarAnadirArticulo() {
++    if (!resultado || guardando || guardado) return;
++
++    setGuardando(true);
++    setError(null);
++    setMensajeGuardado(null);
++
++    try {
++      const textoDe = (seccion: string) =>
++        resultado.filas.find((f) => f.seccion === seccion)?.texto.trim() ?? "";
++
++      const respuesta = await guardarArticuloGenerado({
++        titulo: textoDe("TITULO") || resultado.tema_limpio,
++        resumen: truncate(textoDe("RESUMEN"), 400),
++        // El título va en su propio campo: no se repite en el contenido.
++        filas: resultado.filas.filter((f) => f.seccion !== "TITULO"),
++        fuentes: resultado.fuentes,
++      });
++      if (respuesta.error) throw new Error(respuesta.error);
++
++      setGuardado(true);
++      setMensajeGuardado(
++        "Artículo añadido. Lo encuentras en Contenido, como «Asistido por IA».",
++      );
++    } catch (err: unknown) {
++      setError(
++        err instanceof Error ? err.message : "Error al añadir el artículo",
++      );
++    } finally {
++      setGuardando(false);
++    }
++  }
++
++  return (
++    <div className="mx-auto max-w-6xl space-y-8 p-6">
++      <header className="space-y-2">
++        <h1 className="text-3xl font-bold">Generador Científico NodoIA</h1>
++        <p className="text-gray-600">
++          Ingresa un tema de investigación para consultar OpenAlex, Semantic
++          Scholar, CrossRef y ArXiv y generar un artículo estructurado.
++        </p>
++      </header>
++
++      <form onSubmit={manejarEnvio} className="flex flex-col gap-3 sm:flex-row">
++        <input
++          type="text"
++          value={prompt}
++          onChange={(e) => setPrompt(e.target.value)}
++          placeholder="Ej: texto sobre la música en el mundo moderno..."
++          className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:outline-none"
++          disabled={cargando || guardando}
++        />
++        <button
++          type="submit"
++          disabled={cargando || guardando || !prompt.trim()}
++          className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition hover:bg-blue-700 disabled:bg-gray-400"
++        >
++          {cargando ? "Investigando y redactando..." : "Generar artículo"}
++        </button>
++      </form>
++
++      {error && (
++        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
++          {error}
++        </div>
++      )}
++
++      {mensajeGuardado && (
++        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">
++          {mensajeGuardado}
++        </div>
++      )}
++
++      {resultado && (
++        <section className="space-y-6">
++          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
++            <h2 className="text-xl font-semibold">Vista previa y revisión</h2>
++            <button
++              type="button"
++              onClick={manejarAnadirArticulo}
++              disabled={
++                guardando ||
++                guardado ||
++                cargando ||
++                resultado.filas.length === 0
++              }
++              className="self-start rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white transition hover:bg-emerald-700 disabled:bg-gray-400 sm:self-auto"
++            >
++              {guardando
++                ? "Añadiendo artículo..."
++                : guardado
++                  ? "Artículo añadido"
++                  : "Añadir artículo"}
++            </button>
++          </div>
++
++          <div className="grid grid-cols-1 gap-4 rounded-lg border bg-gray-50 p-4 md:grid-cols-3">
++            <div>
++              <span className="text-xs font-semibold text-gray-500 uppercase">
++                Tema interpretado
++              </span>
++              <p className="font-medium">{resultado.tema_limpio}</p>
++            </div>
++            <div>
++              <span className="text-xs font-semibold text-gray-500 uppercase">
++                Keywords (EN)
++              </span>
++              <p className="font-mono text-sm">{resultado.keywords_en}</p>
++            </div>
++            <div>
++              <span className="text-xs font-semibold text-gray-500 uppercase">
++                Métricas
++              </span>
++              <p className="font-medium">
++                {resultado.filas.length} párrafos · {resultado.total_fuentes}{" "}
++                fuentes únicas
++              </p>
++            </div>
++          </div>
++
++          <div className="overflow-x-auto rounded-lg border">
++            <table className="w-full border-collapse text-left text-sm">
++              <thead className="border-b bg-gray-100">
++                <tr>
++                  <th className="p-3 font-semibold">#</th>
++                  <th className="p-3 font-semibold">Sección</th>
++                  <th className="p-3 font-semibold">Texto generado</th>
++                  <th className="p-3 font-semibold">Fuente</th>
++                  <th className="p-3 font-semibold">Revisión</th>
++                </tr>
++              </thead>
++              <tbody className="divide-y">
++                {resultado.filas.map((fila) => (
++                  <tr
++                    key={fila.parrafo_id}
++                    className="align-top hover:bg-gray-50"
++                  >
++                    <td className="p-3 font-mono text-gray-500">
++                      {fila.parrafo_id}
++                    </td>
++                    <td className="p-3 font-semibold whitespace-nowrap">
++                      {fila.seccion}
++                    </td>
++                    <td className="p-3 leading-relaxed">{fila.texto}</td>
++                    <td className="p-3">
++                      <a
++                        href={fila.fuente_url}
++                        target="_blank"
++                        rel="noopener noreferrer"
++                        className="break-all text-blue-600 underline"
++                      >
++                        Ver fuente
++                      </a>
++                    </td>
++                    <td className="p-3 whitespace-nowrap">
++                      <button
++                        type="button"
++                        onClick={() => alternarAprobacion(fila.parrafo_id)}
++                        className={`rounded-full px-3 py-1 text-xs font-medium ${
++                          fila.aprobado
++                            ? "bg-green-100 text-green-800"
++                            : "bg-yellow-100 text-yellow-800"
++                        }`}
++                      >
++                        {fila.estado_revision}
++                      </button>
++                    </td>
++                  </tr>
++                ))}
++              </tbody>
++            </table>
++          </div>
++        </section>
++      )}
++    </div>
++  );
++}
+diff --git a/src/app/dashboard/generador/actions.ts b/src/app/dashboard/generador/actions.ts
+index 3739b12..61c7d79 100644
+--- a/src/app/dashboard/generador/actions.ts
++++ b/src/app/dashboard/generador/actions.ts
+@@ -3,6 +3,7 @@
+ import { revalidatePath } from "next/cache";
+ import { requerirPermiso } from "@/lib/auth/session";
+ import { normalizarUrl, type FuenteEntrada } from "@/lib/content/fuentes";
++import { componerContenido } from "@/lib/content/secciones";
+ import { slugify } from "@/lib/content/slug";
+ import {
+   cambiarEstadoArticulo,
+@@ -64,10 +65,7 @@ export async function guardarArticuloGenerado(datos: {
+           400,
+         );
+ 
+-  const contenido = filasActivas
+-    .map((f) => `## ${f.seccion.replace(/_/g, " ")}\n\n${f.texto.trim()}`)
+-    .join("\n\n")
+-    .slice(0, 50_000);
++  const contenido = componerContenido(filasActivas).slice(0, 50_000);
+ 
+   const fuentesValidas: FuenteEntrada[] = [];
+   const urlsVistas = new Set<string>();
+diff --git a/src/app/dashboard/generador/page.tsx b/src/app/dashboard/generador/page.tsx
+index c5a8b1f..39ee166 100644
+--- a/src/app/dashboard/generador/page.tsx
++++ b/src/app/dashboard/generador/page.tsx
+@@ -1,227 +1,9 @@
+-"use client";
++import { requerirPermiso } from "@/lib/auth/session";
++import { GeneradorClient } from "./GeneradorClient";
+ 
+-import { useState } from "react";
++export const dynamic = "force-dynamic";
+ 
+-interface FilaArticulo {
+-  parrafo_id: number;
+-  seccion: string;
+-  texto: string;
+-  fuente_url: string;
+-  aprobado: boolean;
+-  estado_revision: string;
++export default async function GeneradorPage() {
++  await requerirPermiso("gestionar_contenido");
++  return <GeneradorClient />;
+ }
+-
+-interface RespuestaGenerador {
+-  tema_limpio: string;
+-  keywords_en: string;
+-  total_fuentes: number;
+-  filas: FilaArticulo[];
+-}
+-
+-export function GeneradorClient() {
+-  const [prompt, setPrompt] = useState("");
+-  const [cargando, setCargando] = useState(false);
+-  const [guardando, setGuardando] = useState(false);
+-  const [error, setError] = useState<string | null>(null);
+-  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
+-  const [resultado, setResultado] = useState<RespuestaGenerador | null>(null);
+-
+-  async function manejarEnvio(e: React.FormEvent) {
+-    e.preventDefault();
+-    if (!prompt.trim()) return;
+-
+-    setCargando(true);
+-    setError(null);
+-    setMensajeGuardado(null);
+-    setResultado(null);
+-
+-    try {
+-      const res = await fetch("/api/generar-articulo", {
+-        method: "POST",
+-        headers: { "Content-Type": "application/json" },
+-        body: JSON.stringify({ prompt }),
+-      });
+-
+-      const data = await res.json();
+-      if (!res.ok) {
+-        throw new Error(data.error || "Error al generar el artículo");
+-      }
+-
+-      setResultado(data);
+-    } catch (err: unknown) {
+-      setError(err instanceof Error ? err.message : "Error inesperado");
+-    } finally {
+-      setCargando(false);
+-    }
+-  }
+-
+-  function alternarAprobacion(id: number) {
+-    if (!resultado) return;
+-    setResultado({
+-      ...resultado,
+-      filas: resultado.filas.map((fila) =>
+-        fila.parrafo_id === id
+-          ? {
+-              ...fila,
+-              aprobado: !fila.aprobado,
+-              estado_revision: !fila.aprobado ? "Aprobado" : "Pendiente de revisión",
+-            }
+-          : fila
+-      ),
+-    });
+-  }
+-
+-  async function manejarAnadirArticulo() {
+-    if (!resultado || guardando) return;
+-
+-    setGuardando(true);
+-    setError(null);
+-    setMensajeGuardado(null);
+-
+-    try {
+-      // Conecta aquí tu Server Action o endpoint (ej. await guardarArticulo(resultado) o POST /api/articulos)
+-      const res = await fetch("/api/articulos", {
+-        method: "POST",
+-        headers: { "Content-Type": "application/json" },
+-        body: JSON.stringify({
+-          prompt_original: prompt,
+-          tema_limpio: resultado.tema_limpio,
+-          keywords_en: resultado.keywords_en,
+-          total_fuentes: resultado.total_fuentes,
+-          filas: resultado.filas,
+-        }),
+-      });
+-
+-      const data = await res.json().catch(() => ({}));
+-      if (!res.ok) {
+-        throw new Error(data.error || "No se pudo añadir el artículo");
+-      }
+-
+-      setMensajeGuardado("Artículo añadido correctamente.");
+-    } catch (err: unknown) {
+-      setError(err instanceof Error ? err.message : "Error al añadir el artículo");
+-    } finally {
+-      setGuardando(false);
+-    }
+-  }
+-
+-  return (
+-    <div className="max-w-6xl mx-auto p-6 space-y-8">
+-      <header className="space-y-2">
+-        <h1 className="text-3xl font-bold">Generador Científico NodoIA</h1>
+-        <p className="text-gray-600">
+-          Ingresa un tema de investigación para consultar OpenAlex, Semantic Scholar, CrossRef y ArXiv y generar un artículo estructurado.
+-        </p>
+-      </header>
+-
+-      <form onSubmit={manejarEnvio} className="flex flex-col sm:flex-row gap-3">
+-        <input
+-          type="text"
+-          value={prompt}
+-          onChange={(e) => setPrompt(e.target.value)}
+-          placeholder="Ej: texto sobre la música en el mundo moderno..."
+-          className="flex-1 border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue-600"
+-          disabled={cargando || guardando}
+-        />
+-        <button
+-          type="submit"
+-          disabled={cargando || guardando || !prompt.trim()}
+-          className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-medium px-6 py-3 rounded-lg transition"
+-        >
+-          {cargando ? "Investigando y redactando..." : "Generar artículo"}
+-        </button>
+-      </form>
+-
+-      {error && (
+-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
+-          {error}
+-        </div>
+-      )}
+-
+-      {mensajeGuardado && (
+-        <div className="p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg">
+-          {mensajeGuardado}
+-        </div>
+-      )}
+-
+-      {resultado && (
+-        <section className="space-y-6">
+-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+-            <h2 className="text-xl font-semibold">Vista previa y revisión</h2>
+-            <button
+-              type="button"
+-              onClick={manejarAnadirArticulo}
+-              disabled={guardando || cargando || resultado.filas.length === 0}
+-              className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 text-white font-medium px-5 py-2.5 rounded-lg transition self-start sm:self-auto"
+-            >
+-              {guardando ? "Añadiendo artículo..." : "Añadir artículo"}
+-            </button>
+-          </div>
+-
+-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border">
+-            <div>
+-              <span className="text-xs font-semibold uppercase text-gray-500">Tema interpretado</span>
+-              <p className="font-medium">{resultado.tema_limpio}</p>
+-            </div>
+-            <div>
+-              <span className="text-xs font-semibold uppercase text-gray-500">Keywords (EN)</span>
+-              <p className="font-mono text-sm">{resultado.keywords_en}</p>
+-            </div>
+-            <div>
+-              <span className="text-xs font-semibold uppercase text-gray-500">Métricas</span>
+-              <p className="font-medium">
+-                {resultado.filas.length} párrafos · {resultado.total_fuentes} fuentes únicas
+-              </p>
+-            </div>
+-          </div>
+-
+-          <div className="overflow-x-auto border rounded-lg">
+-            <table className="w-full text-left border-collapse text-sm">
+-              <thead className="bg-gray-100 border-b">
+-                <tr>
+-                  <th className="p-3 font-semibold">#</th>
+-                  <th className="p-3 font-semibold">Sección</th>
+-                  <th className="p-3 font-semibold">Texto generado</th>
+-                  <th className="p-3 font-semibold">Fuente</th>
+-                  <th className="p-3 font-semibold">Revisión</th>
+-                </tr>
+-              </thead>
+-              <tbody className="divide-y">
+-                {resultado.filas.map((fila) => (
+-                  <tr key={fila.parrafo_id} className="hover:bg-gray-50 align-top">
+-                    <td className="p-3 font-mono text-gray-500">{fila.parrafo_id}</td>
+-                    <td className="p-3 font-semibold whitespace-nowrap">{fila.seccion}</td>
+-                    <td className="p-3 leading-relaxed">{fila.texto}</td>
+-                    <td className="p-3">
+-                      <a
+-                        href={fila.fuente_url}
+-                        target="_blank"
+-                        rel="noopener noreferrer"
+-                        className="text-blue-600 underline break-all"
+-                      >
+-                        Ver fuente
+-                      </a>
+-                    </td>
+-                    <td className="p-3 whitespace-nowrap">
+-                      <button
+-                        type="button"
+-                        onClick={() => alternarAprobacion(fila.parrafo_id)}
+-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
+-                          fila.aprobado
+-                            ? "bg-green-100 text-green-800"
+-                            : "bg-yellow-100 text-yellow-800"
+-                        }`}
+-                      >
+-                        {fila.estado_revision}
+-                      </button>
+-                    </td>
+-                  </tr>
+-                ))}
+-              </tbody>
+-            </table>
+-          </div>
+-        </section>
+-      )}
+-    </div>
+-  );
+-}
+\ No newline at end of file
+diff --git a/src/components/content/ContenidoArticulo.tsx b/src/components/content/ContenidoArticulo.tsx
+new file mode 100644
+index 0000000..6c48b18
+--- /dev/null
++++ b/src/components/content/ContenidoArticulo.tsx
+@@ -0,0 +1,35 @@
++import { leerContenido } from "@/lib/content/secciones";
++
++// Muestra el contenido con sus secciones y la fuente de cada párrafo.
++export function ContenidoArticulo({ contenido }: { contenido: string }) {
++  return leerContenido(contenido).map((bloque, i) =>
++    bloque.tipo === "titulo" ? (
++      <h2
++        key={i}
++        className="font-heading text-navy-800 mt-10 text-2xl font-bold"
++      >
++        {bloque.texto}
++      </h2>
++    ) : (
++      <p
++        key={i}
++        className="mt-5 text-[17px] leading-relaxed whitespace-pre-line text-slate-700"
++      >
++        {bloque.texto}
++        {bloque.fuente && (
++          <>
++            {" "}
++            <a
++              href={bloque.fuente}
++              target="_blank"
++              rel="noopener noreferrer"
++              className="text-navy-700 text-sm font-semibold whitespace-nowrap hover:underline"
++            >
++              [Ver fuente]
++            </a>
++          </>
++        )}
++      </p>
++    ),
++  );
++}
+diff --git a/src/components/content/RevisionList.tsx b/src/components/content/RevisionList.tsx
+index 963fd28..fd15974 100644
+--- a/src/components/content/RevisionList.tsx
++++ b/src/components/content/RevisionList.tsx
+@@ -8,6 +8,7 @@ import {
+ import { Button } from "@/components/ui/Button";
+ import { Modal } from "@/components/ui/Modal";
+ import { Field } from "@/components/ui/Field";
++import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
+ import { EstadoBadge } from "@/components/content/EstadoBadge";
+ import { HistorialRevisiones } from "@/components/content/HistorialRevisiones";
+ import { ListaFuentes } from "@/components/content/ListaFuentes";
+@@ -113,8 +114,8 @@ function ConfirmarDecision({
+             <dt className="text-ink/50 text-xs font-medium tracking-wide uppercase">
+               Contenido
+             </dt>
+-            <dd className="text-ink max-h-56 overflow-y-auto leading-relaxed whitespace-pre-line">
+-              {articulo.contenido}
++            <dd className="max-h-56 overflow-y-auto">
++              <ContenidoArticulo contenido={articulo.contenido} />
+             </dd>
+           </div>
+         )}
+diff --git a/src/components/dashboard/DashboardNav.tsx b/src/components/dashboard/DashboardNav.tsx
+index 68f19a8..adf7f38 100644
+--- a/src/components/dashboard/DashboardNav.tsx
++++ b/src/components/dashboard/DashboardNav.tsx
+@@ -12,7 +12,7 @@ const ICONOS: Record<string, string> = {
+   "/dashboard/admin":
+     "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+   "/dashboard/generador":
+-    "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
++    "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v5M16.5 18.5h5",
+ };
+ 
+ export function DashboardNav({
+diff --git a/src/lib/content/secciones.ts b/src/lib/content/secciones.ts
+new file mode 100644
+index 0000000..f159179
+--- /dev/null
++++ b/src/lib/content/secciones.ts
+@@ -0,0 +1,78 @@
++// Formato del contenido por secciones, en texto plano para poder editarlo:
++//
++//   ## Introducción
++//
++//   Texto del párrafo.
++//   Fuente: https://…
++//
++// Los bloques se separan con una línea en blanco.
++import { normalizarUrl } from "./fuentes";
++
++// Nombres que entrega el generador y cómo se muestran.
++const TITULOS: Record<string, string> = {
++  RESUMEN: "Resumen",
++  INTRODUCCION: "Introducción",
++  ESTADO_DEL_ARTE: "Estado del arte",
++  MARCO_TEORICO_Y_TECNOLOGIAS: "Marco teórico y tecnologías",
++  ANALISIS_Y_APLICACIONES: "Análisis y aplicaciones",
++  LIMITACIONES_Y_DESAFIOS: "Limitaciones y desafíos",
++  CONCLUSIONES: "Conclusiones",
++};
++
++// También reconoce "ESTADO DEL ARTE" (artículos guardados antes de este formato).
++function tituloSeccion(nombre: string) {
++  const limpio = nombre.trim();
++  return TITULOS[limpio.toUpperCase().replace(/\s+/g, "_")] ?? limpio;
++}
++
++export type Bloque =
++  | { tipo: "titulo"; texto: string }
++  | { tipo: "parrafo"; texto: string; fuente?: string };
++
++export function componerContenido(
++  filas: { seccion: string; texto: string; fuente_url: string }[],
++): string {
++  const bloques: string[] = [];
++  let anterior = "";
++  for (const fila of filas) {
++    const titulo = tituloSeccion(fila.seccion);
++    if (titulo !== anterior) bloques.push(`## ${titulo}`);
++    anterior = titulo;
++
++    const texto = fila.texto.trim().replace(/\n\s*\n/g, "\n");
++    const url = normalizarUrl(fila.fuente_url);
++    bloques.push(url ? `${texto}\nFuente: ${url}` : texto);
++  }
++  return bloques.join("\n\n");
++}
++
++export function leerContenido(contenido: string): Bloque[] {
++  const bloques: Bloque[] = [];
++  let anterior = "";
++  for (const crudo of contenido.replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
++    let texto = crudo.trim();
++    const encabezado = texto.match(/^## +(.+)/);
++    if (encabezado) {
++      const titulo = tituloSeccion(encabezado[1]);
++      // Una sección repetida en párrafos seguidos se titula una sola vez.
++      if (titulo !== anterior) {
++        bloques.push({ tipo: "titulo", texto: titulo });
++      }
++      anterior = titulo;
++      texto = texto.slice(encabezado[0].length).trim();
++    }
++    if (!texto) continue;
++
++    const cita = texto.match(/(?:^|\n)Fuente: +(\S+)$/);
++    const fuente = cita ? normalizarUrl(cita[1]) : null;
++    if (cita && fuente) texto = texto.slice(0, cita.index).trim();
++    bloques.push({ tipo: "parrafo", texto, fuente: fuente ?? undefined });
++  }
++  return bloques;
++}
++
++export function tieneResumen(contenido: string) {
++  return leerContenido(contenido).some(
++    (b) => b.tipo === "titulo" && b.texto === TITULOS.RESUMEN,
++  );
++}
+diff --git a/src/lib/seo/site.ts b/src/lib/seo/site.ts
+index da3b1cc..dc72887 100644
+--- a/src/lib/seo/site.ts
++++ b/src/lib/seo/site.ts
+@@ -8,9 +8,10 @@ export const SITE_LOCALE = "es_CL";
+ export const SITE_LANG = "es-CL";
+ export const THEME_COLOR = "#1a365d";
+ 
+-/** Formulario de inscripción de socios (Google Forms de la CCHIA). */
+-export const HAZTE_SOCIO_URL =
+-  "https://docs.google.com/forms/d/e/1FAIpQLSdRNGNM10IHgnvAnfOl75xvsgVm1hqwepqN-uqEy4ZjFOiQEg/viewform?usp=send_form";
++/** Destino del botón "Hazte socio". Antes era este formulario de Google:
++ *  https://docs.google.com/forms/d/e/1FAIpQLSdRNGNM10IHgnvAnfOl75xvsgVm1hqwepqN-uqEy4ZjFOiQEg/viewform?usp=send_form
++ */
++export const HAZTE_SOCIO_URL = "/login";
+ 
+ export const LOGO_PATH = "/images/Logo_CCHIA.png";
+ export const LOGO_SIZE = { width: 512, height: 212 };
+diff --git a/tests/logica.test.mts b/tests/logica.test.mts
+index ea8fd71..0964287 100644
+--- a/tests/logica.test.mts
++++ b/tests/logica.test.mts
+@@ -40,14 +40,14 @@ registrar(
+   !tienePermiso("revisor", "gestionar_usuarios"),
+ );
+ registrar(
+-  "PT-10 autor ve solo Contenido",
++  "PT-10 autor ve Contenido y Generador",
+   vistasPermitidas("autor")
+     .map((v) => v.label)
+-    .join() === "Contenido",
++    .join() === "Contenido,Generador",
+ );
+ registrar(
+-  "PT-10 administrador ve 3 vistas",
+-  vistasPermitidas("administrador").length === 3,
++  "PT-10 administrador ve 4 vistas",
++  vistasPermitidas("administrador").length === 4,
+ );
+ 
+ for (const [nombre, ok] of resultados) {

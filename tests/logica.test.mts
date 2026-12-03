@@ -40,14 +40,14 @@ registrar(
   !tienePermiso("revisor", "gestionar_usuarios"),
 );
 registrar(
-  "PT-10 autor ve solo Contenido",
+  "PT-10 autor ve Contenido y Generador",
   vistasPermitidas("autor")
     .map((v) => v.label)
-    .join() === "Contenido",
+    .join() === "Contenido,Generador",
 );
 registrar(
-  "PT-10 administrador ve 3 vistas",
-  vistasPermitidas("administrador").length === 3,
+  "PT-10 administrador ve 4 vistas",
+  vistasPermitidas("administrador").length === 4,
 );
 
 for (const [nombre, ok] of resultados) {

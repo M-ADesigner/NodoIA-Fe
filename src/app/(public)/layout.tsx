@@ -51,14 +51,12 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
               </ul>
             </nav>
 
-            <a
+            <Link
               href={HAZTE_SOCIO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
               className={buttonClasses("primary", "min-h-11 px-6 py-2")}
             >
               Hazte socio
-            </a>
+            </Link>
           </div>
         </div>
       </header>

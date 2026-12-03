@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requerirPermiso } from "@/lib/auth/session";
 import { normalizarUrl, type FuenteEntrada } from "@/lib/content/fuentes";
+import { componerContenido } from "@/lib/content/secciones";
 import { slugify } from "@/lib/content/slug";
 import {
   cambiarEstadoArticulo,
@@ -64,10 +65,7 @@ export async function guardarArticuloGenerado(datos: {
           400,
         );
 
-  const contenido = filasActivas
-    .map((f) => `## ${f.seccion.replace(/_/g, " ")}\n\n${f.texto.trim()}`)
-    .join("\n\n")
-    .slice(0, 50_000);
+  const contenido = componerContenido(filasActivas).slice(0, 50_000);
 
   const fuentesValidas: FuenteEntrada[] = [];
   const urlsVistas = new Set<string>();

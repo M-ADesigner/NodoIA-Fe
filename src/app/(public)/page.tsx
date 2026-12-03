@@ -94,14 +94,12 @@ export default async function Home() {
               transforma el futuro con nosotros.
             </p>
             <div className="mt-9 flex flex-wrap gap-3.5">
-              <a
+              <Link
                 href={HAZTE_SOCIO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
                 className={buttonClasses("accent", "px-8")}
               >
                 Hazte socio
-              </a>
+              </Link>
               <Link
                 href="/articulos"
                 className={buttonClasses("ghost", "px-8")}
@@ -220,14 +218,12 @@ export default async function Home() {
                 y capacitaciones.
               </p>
             </div>
-            <a
+            <Link
               href={HAZTE_SOCIO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
               className={buttonClasses("accent", "min-h-[54px] px-9")}
             >
               Hazte socio
-            </a>
+            </Link>
           </div>
         </div>
       </section>
