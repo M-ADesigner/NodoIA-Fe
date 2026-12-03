@@ -104,6 +104,7 @@ export async function guardarArticuloGenerado(datos: {
       autorId: actor.id,
     });
 
+    // Marca el registro en historial como asistido por IA
     await cambiarEstadoArticulo(
       articuloId,
       "borrador",

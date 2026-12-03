@@ -130,7 +130,7 @@ export function GeneradorClient() {
         <h1 className="text-3xl font-bold">Generador NodoIA</h1>
         <p className="text-gray-600">
           Ingresa un tema para consultar fuentes y redactar un artículo claro,
-          sin tecnicismos innecesarios y listo para revisar.
+          respaldado y accesible para público general o con enfoque técnico.
         </p>
       </header>
 
@@ -139,7 +139,7 @@ export function GeneradorClient() {
           type="text"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Ej: cómo afecta la IA al trabajo cotidiano fuera del sector tech..."
+          placeholder="Ej: cómo afecta la IA generativa al trabajo diario..."
           className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:outline-none"
           disabled={cargando || guardando}
         />
