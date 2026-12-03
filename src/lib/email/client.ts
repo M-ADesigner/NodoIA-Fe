@@ -53,3 +53,38 @@ export async function enviarCorreo(correo: Correo): Promise<void> {
     throw new Error(`Resend respondió ${respuesta.status}: ${detalle}`);
   }
 }
+
+// Envío de muchos correos: Resend admite hasta 100 por llamada.
+export async function enviarCorreos(correos: Correo[]): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!apiKey || !from) {
+    // Mismo comportamiento que un envío individual (consola o error).
+    for (const correo of correos) await enviarCorreo(correo);
+    return;
+  }
+
+  for (let i = 0; i < correos.length; i += 100) {
+    const respuesta = await fetch("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(
+        correos.slice(i, i + 100).map((c) => ({
+          from,
+          to: [c.para],
+          subject: c.asunto,
+          text: c.texto,
+          html: c.html,
+        })),
+      ),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!respuesta.ok) {
+      const detalle = await respuesta.text().catch(() => "");
+      throw new Error(`Resend respondió ${respuesta.status}: ${detalle}`);
+    }
+  }
+}

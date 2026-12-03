@@ -94,7 +94,7 @@ export async function iniciarSesion(
   const destino = destinoSeguro(formData.get("next"));
   const puedeVerDestino =
     destino && permitidas.some((vista) => destino.startsWith(vista.href));
-  redirect(puedeVerDestino ? destino : (permitidas[0]?.href ?? "/"));
+  redirect(puedeVerDestino ? destino : (permitidas[0]?.href ?? "/perfil"));
 }
 
 export async function cerrarSesion() {

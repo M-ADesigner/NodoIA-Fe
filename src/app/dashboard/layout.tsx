@@ -28,6 +28,8 @@ export default async function DashboardLayout({
   const usuario = await usuarioActual();
   if (!usuario) redirect("/login");
 
+  if (vistasPermitidas(usuario.rol).length === 0) redirect("/perfil");
+
   const items = vistasPermitidas(usuario.rol).map(({ href, label }) => ({
     href,
     label,
@@ -63,6 +65,12 @@ export default async function DashboardLayout({
         <span className="text-[13px] text-white/65">
           {ROL_LABEL[usuario.rol]}
         </span>
+        <Link
+          href="/perfil"
+          className="mt-1 text-[13px] font-semibold text-white hover:underline"
+        >
+          Mi perfil y avisos
+        </Link>
         <form action={cerrarSesion} className="mt-3">
           <button
             type="submit"

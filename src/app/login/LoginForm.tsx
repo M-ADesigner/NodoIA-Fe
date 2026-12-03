@@ -59,7 +59,7 @@ export function LoginForm({ next }: { next: string }) {
       )}
 
       <Button type="submit" disabled={pendiente} className="mt-1 min-h-[52px]">
-        {pendiente ? "Ingresando…" : "Ingresar al panel"}
+        {pendiente ? "Ingresando…" : "Ingresar"}
       </Button>
     </form>
   );

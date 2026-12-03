@@ -25,8 +25,7 @@ export default async function LoginPage(props: {
 
   const usuario = await usuarioActual();
   if (usuario) {
-    const primera = vistasPermitidas(usuario.rol)[0]?.href;
-    if (primera) redirect(primera);
+    redirect(vistasPermitidas(usuario.rol)[0]?.href ?? "/perfil");
   }
 
   return (
@@ -53,7 +52,7 @@ export default async function LoginPage(props: {
         </Link>
         <div className="relative mt-16 max-w-[460px]">
           <p className="text-lime-soft text-[13px] font-bold tracking-[0.12em] uppercase">
-            Panel interno
+            NodoIA · CCHIA
           </p>
           <h1 className="mt-4 text-[30px] leading-[1.12] font-extrabold text-white! sm:text-[40px]">
             Gestiona el contenido de la cámara en un solo lugar.
@@ -71,7 +70,7 @@ export default async function LoginPage(props: {
             Ingresar
           </h2>
           <p className="mt-2 text-[15px] leading-normal text-slate-600">
-            Usa la cuenta que te entregó el administrador.
+            Ingresa con tu correo y contraseña.
           </p>
 
           {restablecida && (
@@ -96,6 +95,16 @@ export default async function LoginPage(props: {
           <div className="mt-7">
             <LoginForm next={next} />
           </div>
+
+          <p className="mt-6 text-[15px] text-slate-600">
+            ¿No tienes cuenta?{" "}
+            <Link
+              href="/registro"
+              className="text-navy-700 font-semibold hover:underline"
+            >
+              Regístrate
+            </Link>
+          </p>
 
           <Link
             href="/"

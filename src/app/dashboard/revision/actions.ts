@@ -1,9 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { requerirPermiso } from "@/lib/auth/session";
+import { temasValidos } from "@/lib/content/temas";
 import { puedeTransicionar } from "@/lib/content/workflow";
+import { registrarTemasArticulo } from "@/lib/db/preferencias";
 import { articuloPorId, cambiarEstadoArticulo } from "@/lib/db/queries";
+import { avisarPublicacion } from "@/lib/email/avisos";
 import type { EstadoContenido } from "@/types/content";
 
 const COMENTARIO_MIN = 10;
@@ -62,6 +66,20 @@ export async function decidirArticulo(
     }
   } catch {
     return { error: "No se pudo actualizar el artículo." };
+  }
+
+  if (hacia === "publicado") {
+    const temas = temasValidos(formData.getAll("temas"));
+    // Después de responder: un fallo de correo no deshace la publicación.
+    after(async () => {
+      try {
+        if (await registrarTemasArticulo(id, temas)) {
+          await avisarPublicacion(articulo, temas);
+        }
+      } catch (error) {
+        console.error("No se pudieron enviar los avisos", error);
+      }
+    });
   }
 
   revalidatePath("/dashboard/revision");

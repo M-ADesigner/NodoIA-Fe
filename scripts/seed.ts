@@ -23,6 +23,11 @@ const ROLES = [
     nombre: "Autor",
     descripcion: "Genera y edita contenido con asistencia de IA.",
   },
+  {
+    clave: "lector",
+    nombre: "Lector",
+    descripcion: "Recibe avisos de publicaciones sobre sus temas.",
+  },
 ];
 
 const slugify = (texto: string) =>

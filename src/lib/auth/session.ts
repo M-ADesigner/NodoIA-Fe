@@ -59,7 +59,7 @@ export async function requerirPermiso(permiso: Permiso): Promise<Usuario> {
   if (!tienePermiso(usuario.rol, permiso)) {
     const destino = vistasPermitidas(usuario.rol)[0]?.href;
     if (destino) redirect(destino);
-    redirect("/login?error=sin-permiso");
+    redirect("/perfil");
   }
   return usuario;
 }

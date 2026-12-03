@@ -117,6 +117,28 @@ export const restablecimientos = pgTable("restablecimientos", {
     .defaultNow(),
 });
 
+// Avisos por correo de cada usuario. `correoVerificado` guarda la dirección
+// confirmada: si el correo cambia, deja de coincidir y hay que confirmarlo.
+export const preferencias = pgTable("preferencias", {
+  usuarioId: uuid("usuario_id")
+    .primaryKey()
+    .references(() => usuarios.id, { onDelete: "cascade" }),
+  temas: text("temas").array().notNull().default([]),
+  notificar: boolean("notificar").notNull().default(true),
+  correoVerificado: text("correo_verificado"),
+});
+
+// Temas de cada artículo publicado. La fila también marca que ya se avisó.
+export const articuloTemas = pgTable("articulo_temas", {
+  articuloId: uuid("articulo_id")
+    .primaryKey()
+    .references(() => articulos.id, { onDelete: "cascade" }),
+  temas: text("temas").array().notNull().default([]),
+  creadoEn: timestamp("creado_en", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 // Catálogo de fuentes reutilizables entre artículos. La URL es única: si dos
 // autores citan la misma, comparten el registro.
 export const fuentes = pgTable("fuentes", {

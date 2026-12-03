@@ -15,6 +15,7 @@ const ROL_CLASS: Record<Rol, string> = {
   administrador: "bg-navy-900/10 text-navy-900",
   autor: "bg-lime-soft text-lime-ink",
   revisor: "bg-navy-700/12 text-navy-700",
+  lector: "bg-neutral-soft text-neutral-ink",
 };
 
 const INPUT_CLASS =

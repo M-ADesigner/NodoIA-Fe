@@ -12,6 +12,7 @@ import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
 import { EstadoBadge } from "@/components/content/EstadoBadge";
 import { HistorialRevisiones } from "@/components/content/HistorialRevisiones";
 import { ListaFuentes } from "@/components/content/ListaFuentes";
+import { sugerirTemas, TEMAS } from "@/lib/content/temas";
 import type {
   Articulo,
   EstadoContenido,
@@ -90,6 +91,9 @@ function ConfirmarDecision({
   const exigeMotivo =
     decision.hacia === "borrador" || decision.hacia === "en_revision";
 
+  // Premarcados según título y resumen; quien publica puede cambiarlos.
+  const sugeridos = sugerirTemas(`${articulo.titulo} ${articulo.resumen}`);
+
   useEffect(() => {
     if (resultado.ok) onClose();
   }, [resultado.ok, onClose]);
@@ -147,6 +151,29 @@ function ConfirmarDecision({
           className="border-border text-ink focus:border-navy-700 w-full rounded-lg border px-3 py-2 text-sm font-normal normal-case outline-none"
         />
       </label>
+      {decision.hacia === "publicado" && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-ink mb-2 text-xs font-medium tracking-wide uppercase">
+            Temas (se avisa por correo a quienes los siguen)
+          </legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {TEMAS.map((tema) => (
+              <label
+                key={tema.clave}
+                className="text-ink flex items-center gap-2 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  name="temas"
+                  value={tema.clave}
+                  defaultChecked={sugeridos.includes(tema.clave)}
+                />
+                {tema.nombre}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <p className="text-ink text-sm">{decision.pregunta}</p>
       {resultado.error && (
         <p role="alert" className="text-sm font-medium text-red-600">
