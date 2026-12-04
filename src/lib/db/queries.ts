@@ -407,6 +407,23 @@ export async function modificarUsuario(
     .where(eq(usuarios.id, id));
 }
 
+export async function cambiarNombre(id: string, nombre: string) {
+  await db.update(usuarios).set({ nombre }).where(eq(usuarios.id, id));
+}
+
+// Devuelve la nueva versión de sesión: las demás sesiones quedan cerradas.
+export async function cambiarPassword(id: string, passwordHash: string) {
+  const [fila] = await db
+    .update(usuarios)
+    .set({
+      passwordHash,
+      sesionVersion: sql`${usuarios.sesionVersion} + 1`,
+    })
+    .where(eq(usuarios.id, id))
+    .returning({ sesionVersion: usuarios.sesionVersion });
+  return fila.sesionVersion;
+}
+
 export async function borrarUsuario(id: string) {
   await db.delete(usuarios).where(eq(usuarios.id, id));
 }

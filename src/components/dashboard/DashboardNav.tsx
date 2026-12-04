@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 
 // Trazos de iconos (24x24, stroke) por vista del panel.
 const ICONOS: Record<string, string> = {
+  "/dashboard/solicitudes":
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6",
+  "/dashboard/historial": "M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
   "/dashboard/contenido":
     "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5",
   "/dashboard/revision":

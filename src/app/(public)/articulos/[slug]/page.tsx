@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
+import { BotonGuardar } from "@/components/content/BotonGuardar";
+import { LectorIdiomas } from "@/components/content/LectorIdiomas";
 import { CompartirArticulo } from "@/components/content/CompartirArticulo";
 import { ListaFuentes } from "@/components/content/ListaFuentes";
-import { buttonClasses } from "@/components/ui/Button";
+import { BotonCuenta } from "@/components/ui/BotonCuenta";
 import { PageHero } from "@/components/ui/PageHero";
 import {
   articuloPublicadoPorSlug,
@@ -15,12 +16,7 @@ import { fechaLarga, minutosDeLectura, mismoDia } from "@/lib/content/fecha";
 import { tieneResumen } from "@/lib/content/secciones";
 import { articuloLd, JsonLd, migasDePanLd } from "@/lib/seo/json-ld";
 import { construirMetadata } from "@/lib/seo/metadata";
-import {
-  absoluteUrl,
-  HAZTE_SOCIO_URL,
-  rutaArticulo,
-  SITE_LEGAL_NAME,
-} from "@/lib/seo/site";
+import { absoluteUrl, rutaArticulo, SITE_LEGAL_NAME } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
 
@@ -140,14 +136,16 @@ export default async function ArticuloPage(
               <span>· {SITE_LEGAL_NAME}</span>
             </div>
 
-            {/* Si el contenido trae su sección Resumen, no se repite arriba. */}
-            {!conResumen && (
-              <p className="font-heading text-navy-800 mt-6 text-[22px] leading-[1.5] font-semibold">
-                {articulo.resumen}
-              </p>
-            )}
+            <BotonGuardar articuloId={articulo.id} />
 
-            <ContenidoArticulo contenido={articulo.contenido} />
+            <LectorIdiomas
+              key={articulo.id}
+              slug={articulo.slug}
+              titulo={articulo.titulo}
+              resumen={articulo.resumen}
+              contenido={articulo.contenido}
+              conResumen={conResumen}
+            />
 
             <div className="border-border mt-10 border-t pt-6">
               <CompartirArticulo
@@ -201,12 +199,7 @@ export default async function ArticuloPage(
                 Eventos exclusivos, networking con expertos y recursos para tu
                 organización.
               </p>
-              <Link
-                href={HAZTE_SOCIO_URL}
-                className={buttonClasses("accent", "mt-5 min-h-12")}
-              >
-                Hazte socio
-              </Link>
+              <BotonCuenta variante="accent" className="mt-5 min-h-12" />
             </div>
 
             {relacionados.length > 0 && (

@@ -2,10 +2,13 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
+import { CampoPassword } from "@/components/ui/CampoPassword";
 import { TEMAS } from "@/lib/content/temas";
 import {
   guardarAvisos,
+  guardarCuenta,
   reenviarVerificacion,
+  solicitarSerAutor,
   type PerfilState,
 } from "./actions";
 
@@ -85,6 +88,87 @@ export function AvisosForm({
       <Mensaje estado={estado} />
       <Button type="submit" disabled={pendiente} className="self-start">
         {pendiente ? "Guardando…" : "Guardar"}
+      </Button>
+    </form>
+  );
+}
+
+const CAMPO =
+  "border-border text-ink min-h-11 w-full rounded-xl border px-3.5 text-[15px] font-normal outline-none focus:border-navy-700";
+
+export function CuentaForm({ nombre }: { nombre: string }) {
+  const [estado, accion, pendiente] = useActionState(guardarCuenta, inicial);
+  return (
+    <details>
+      <summary className="text-navy-700 cursor-pointer font-semibold">
+        Editar mis datos y contraseña
+      </summary>
+      <form action={accion} className="mt-4 flex flex-col gap-3 text-sm">
+        <label className="flex flex-col gap-1">
+          Nombre
+          <input
+            name="nombre"
+            defaultValue={nombre}
+            required
+            maxLength={80}
+            className={CAMPO}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          Contraseña actual (solo si la vas a cambiar)
+          <CampoPassword
+            name="actual"
+            autoComplete="current-password"
+            className={CAMPO}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          Contraseña nueva (opcional)
+          <CampoPassword
+            name="nueva"
+            autoComplete="new-password"
+            minLength={8}
+            className={CAMPO}
+          />
+        </label>
+        <Mensaje estado={estado} />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={pendiente}
+          className="self-start"
+        >
+          {pendiente ? "Guardando…" : "Actualizar cuenta"}
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+export function SolicitudForm() {
+  const [estado, accion, pendiente] = useActionState(
+    solicitarSerAutor,
+    inicial,
+  );
+  return (
+    <form action={accion} className="flex flex-col gap-3">
+      <label className="flex flex-col gap-1 text-sm">
+        ¿Por qué quieres ser autor? (opcional)
+        <textarea
+          name="mensaje"
+          maxLength={500}
+          rows={3}
+          className={`${CAMPO} py-2`}
+        />
+      </label>
+      <Mensaje estado={estado} />
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={pendiente}
+        className="self-start"
+      >
+        {pendiente ? "Enviando…" : "Solicitar ser autor"}
       </Button>
     </form>
   );

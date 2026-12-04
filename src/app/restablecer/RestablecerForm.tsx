@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
+import { CampoPassword } from "@/components/ui/CampoPassword";
 import { restablecerPassword, type RestablecerState } from "./actions";
 
 const inicial: RestablecerState = {};
@@ -21,9 +22,8 @@ export function RestablecerForm({ token }: { token: string }) {
 
       <label className="text-navy-800 flex flex-col gap-2 text-sm font-semibold">
         Nueva contraseña
-        <input
+        <CampoPassword
           name="password"
-          type="password"
           autoComplete="new-password"
           placeholder="Mínimo 8 caracteres"
           required
@@ -35,9 +35,8 @@ export function RestablecerForm({ token }: { token: string }) {
 
       <label className="text-navy-800 flex flex-col gap-2 text-sm font-semibold">
         Repite la contraseña
-        <input
+        <CampoPassword
           name="confirmar"
-          type="password"
           autoComplete="new-password"
           required
           minLength={8}

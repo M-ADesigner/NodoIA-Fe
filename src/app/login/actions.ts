@@ -19,7 +19,7 @@ import {
 
 export type LoginState = { error?: string };
 
-const ERROR_GENERICO = "Correo o contraseña incorrectos.";
+const ERROR_GENERICO = "Cuenta o contraseña incorrecta.";
 
 // Hash de relleno para que el tiempo de respuesta no delate si el correo existe.
 const HASH_RELLENO =
@@ -51,6 +51,21 @@ export async function iniciarSesion(
   _previo: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
+  return ingresar(formData, false);
+}
+
+export async function iniciarSesionAdmin(
+  _previo: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
+  return ingresar(formData, true);
+}
+
+// Cada puerta admite solo sus cuentas: /loginAdmin, administradores; /login, el resto.
+async function ingresar(
+  formData: FormData,
+  soloAdmin: boolean,
+): Promise<LoginState> {
   const correo = String(formData.get("correo") ?? "")
     .trim()
     .toLowerCase();
@@ -69,7 +84,12 @@ export async function iniciarSesion(
     credenciales?.passwordHash ?? HASH_RELLENO,
   );
 
-  if (!credenciales || !valido) {
+  // Una cuenta en la puerta equivocada responde igual que una clave errada.
+  if (
+    !credenciales ||
+    !valido ||
+    (credenciales.usuario.rol === "administrador") !== soloAdmin
+  ) {
     await registrarFallo(correo);
     return { error: ERROR_GENERICO };
   }
@@ -102,5 +122,5 @@ export async function cerrarSesion() {
   const actual = await usuarioActual();
   if (actual) await invalidarSesiones(actual.id);
   await cerrarSesionCookie();
-  redirect("/login");
+  redirect(actual?.rol === "administrador" ? "/loginAdmin" : "/login");
 }

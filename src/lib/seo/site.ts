@@ -11,7 +11,7 @@ export const THEME_COLOR = "#1a365d";
 /** Destino del botón "Hazte socio". Antes era este formulario de Google:
  *  https://docs.google.com/forms/d/e/1FAIpQLSdRNGNM10IHgnvAnfOl75xvsgVm1hqwepqN-uqEy4ZjFOiQEg/viewform?usp=send_form
  */
-export const HAZTE_SOCIO_URL = "/login";
+export const HAZTE_SOCIO_URL = "/registro";
 
 export const LOGO_PATH = "/images/Logo_CCHIA.png";
 export const LOGO_SIZE = { width: 512, height: 212 };

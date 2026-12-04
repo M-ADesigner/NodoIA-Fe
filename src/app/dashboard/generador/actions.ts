@@ -5,6 +5,7 @@ import { requerirPermiso } from "@/lib/auth/session";
 import { normalizarUrl, type FuenteEntrada } from "@/lib/content/fuentes";
 import { componerContenido } from "@/lib/content/secciones";
 import { slugify } from "@/lib/content/slug";
+import { registrarGeneracion } from "@/lib/db/extras";
 import {
   cambiarEstadoArticulo,
   insertarArticulo,
@@ -43,6 +44,7 @@ export async function guardarArticuloGenerado(datos: {
   titulo: string;
   resumen: string;
   enfoque?: EnfoqueRedaccion;
+  pedido?: string;
   filas: FilaGeneradaInput[];
   fuentes: FuenteGeneradaInput[];
 }): Promise<GuardarGeneradoState> {
@@ -112,6 +114,16 @@ export async function guardarArticuloGenerado(datos: {
       actor.id,
       notaHistorial,
     );
+
+    // Para el historial; si falla, el borrador igual queda guardado.
+    const pedido = String(datos.pedido ?? "")
+      .trim()
+      .slice(0, 2000);
+    if (pedido) {
+      await registrarGeneracion(articuloId, pedido, enfoque).catch((error) =>
+        console.error("No se pudo registrar la generación", error),
+      );
+    }
 
     if (fuentesValidas.length > 0) {
       await reemplazarFuentesDeArticulo(articuloId, fuentesValidas, actor.id);

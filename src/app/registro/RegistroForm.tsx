@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
+import { CampoPassword } from "@/components/ui/CampoPassword";
 import { registrarse, type RegistroState } from "./actions";
 
 const inicial: RegistroState = {};
@@ -31,14 +32,24 @@ export function RegistroForm() {
           className="text-navy-800 flex flex-col gap-2 text-sm font-semibold"
         >
           {campo.label}
-          <input
-            name={campo.name}
-            type={campo.type}
-            autoComplete={campo.autoComplete}
-            minLength={campo.name === "password" ? 8 : 2}
-            required
-            className={INPUT_CLASS}
-          />
+          {campo.type === "password" ? (
+            <CampoPassword
+              name={campo.name}
+              autoComplete={campo.autoComplete}
+              minLength={8}
+              required
+              className={INPUT_CLASS}
+            />
+          ) : (
+            <input
+              name={campo.name}
+              type={campo.type}
+              autoComplete={campo.autoComplete}
+              minLength={2}
+              required
+              className={INPUT_CLASS}
+            />
+          )}
         </label>
       ))}
       {estado.error && (

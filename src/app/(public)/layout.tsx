@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { buttonClasses } from "@/components/ui/Button";
-import { HAZTE_SOCIO_URL, SITE_LEGAL_NAME } from "@/lib/seo/site";
+import { BotonCuenta } from "@/components/ui/BotonCuenta";
+import { SITE_LEGAL_NAME } from "@/lib/seo/site";
 
 const NAV = [
   { href: "/", label: "Inicio" },
@@ -19,7 +19,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       </a>
 
       <header className="border-border sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-6 py-3">
+        <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6">
           <Link
             href="/"
             className="shrink-0"
@@ -30,7 +30,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
               alt={`Logo ${SITE_LEGAL_NAME}`}
               width={126}
               height={52}
-              className="h-[52px] w-auto object-contain"
+              className="h-10 w-auto object-contain sm:h-[52px]"
               priority
             />
           </Link>
@@ -51,12 +51,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
               </ul>
             </nav>
 
-            <Link
-              href={HAZTE_SOCIO_URL}
-              className={buttonClasses("primary", "min-h-11 px-6 py-2")}
-            >
-              Hazte socio
-            </Link>
+            <BotonCuenta cabecera className="min-h-11 px-6 py-2 whitespace-nowrap max-sm:px-4!" />
           </div>
         </div>
       </header>

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { hashPassword } from "@/lib/auth/password";
 import { crearSesion } from "@/lib/auth/session";
+import { errorDeNombre } from "@/lib/content/nombre";
 import {
   correoEnUso,
   credencialesPorCorreo,
@@ -30,13 +31,8 @@ export async function registrarse(
     .toLowerCase();
   const password = String(formData.get("password") ?? "");
 
-  if (nombre.length < 2 || nombre.length > 80) {
-    return { error: "El nombre debe tener entre 2 y 80 caracteres." };
-  }
-  // El nombre va en correos: sin enlaces, para que no sirva para enviar spam.
-  if (/[<>\r\n]|:\/\/|www\./i.test(nombre)) {
-    return { error: "El nombre no puede incluir enlaces ni símbolos < >." };
-  }
+  const errorNombre = errorDeNombre(nombre);
+  if (errorNombre) return { error: errorNombre };
   if (!CORREO_RE.test(correo) || correo.length > 254) {
     return { error: "Ingresa un correo válido." };
   }

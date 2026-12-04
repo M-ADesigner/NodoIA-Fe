@@ -2,6 +2,7 @@
 import { hashPassword, verifyPassword } from "../src/lib/auth/password.ts";
 import { puedeTransicionar } from "../src/lib/content/workflow.ts";
 import { tienePermiso, vistasPermitidas } from "../src/lib/auth/roles.ts";
+import { coincide } from "../src/lib/content/buscar.ts";
 
 const resultados: [string, boolean][] = [];
 const registrar = (nombre: string, ok: boolean) =>
@@ -46,8 +47,22 @@ registrar(
     .join() === "Contenido,Generador",
 );
 registrar(
-  "PT-10 administrador ve 4 vistas",
-  vistasPermitidas("administrador").length === 4,
+  "PT-10 administrador ve 6 vistas",
+  vistasPermitidas("administrador").length === 6,
+);
+registrar(
+  "PT-10 revisor ve estados pero no gestiona contenido",
+  tienePermiso("revisor", "ver_contenido") &&
+    !tienePermiso("revisor", "gestionar_contenido"),
+);
+registrar("PT-11 búsqueda sin tildes", coincide("educacion", "La Educación"));
+registrar(
+  "PT-11 búsqueda con error de tipeo",
+  coincide("inteligensia", "Inteligencia Artificial"),
+);
+registrar(
+  "PT-11 no coincide con otra cosa",
+  !coincide("minería", "Salud pública"),
 );
 
 for (const [nombre, ok] of resultados) {

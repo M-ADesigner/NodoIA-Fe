@@ -7,8 +7,10 @@ import {
   type EstadoForm,
 } from "@/app/dashboard/admin/actions";
 import { Button } from "@/components/ui/Button";
+import { CampoPassword } from "@/components/ui/CampoPassword";
 import { Modal } from "@/components/ui/Modal";
 import { ROL_LABEL } from "@/lib/auth/roles";
+import { coincide } from "@/lib/content/buscar";
 import type { Rol, Usuario } from "@/types/user";
 
 const ROL_CLASS: Record<Rol, string> = {
@@ -106,9 +108,8 @@ function FormularioUsuario({
 
         <label className="text-ink flex flex-col gap-1 text-xs font-medium tracking-wide uppercase">
           {usuario ? "Nueva contraseña (opcional)" : "Contraseña inicial"}
-          <input
+          <CampoPassword
             name="password"
-            type="password"
             autoComplete="new-password"
             required={!usuario}
             minLength={8}
@@ -193,11 +194,23 @@ export function UsersTable({
   usuarioActualId: string;
 }) {
   const [modo, setModo] = useState<Modo>(null);
+  const [busqueda, setBusqueda] = useState("");
   const cerrar = () => setModo(null);
+  const visibles = usuarios.filter((u) =>
+    coincide(busqueda, `${u.nombre} ${u.correo} ${ROL_LABEL[u.rol]}`),
+  );
 
   return (
     <>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+          placeholder="Buscar por nombre, correo o rol"
+          aria-label="Buscar usuario"
+          className={`${INPUT_CLASS} min-h-11 max-w-sm bg-white`}
+        />
         <Button type="button" onClick={() => setModo("nuevo")}>
           + Nuevo usuario
         </Button>
@@ -215,7 +228,14 @@ export function UsersTable({
               </tr>
             </thead>
             <tbody>
-              {usuarios.map((usuario) => (
+              {visibles.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="text-ink/50 px-6 py-8 text-center">
+                    Ningún usuario coincide con la búsqueda.
+                  </td>
+                </tr>
+              )}
+              {visibles.map((usuario) => (
                 <tr
                   key={usuario.id}
                   className="border-neutral-soft hover:bg-row-hover border-b last:border-0"

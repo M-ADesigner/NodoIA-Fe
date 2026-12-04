@@ -1,8 +1,12 @@
-import { leerContenido } from "@/lib/content/secciones";
+import { leerContenido, type Bloque } from "@/lib/content/secciones";
 
 // Muestra el contenido con sus secciones y la fuente de cada párrafo.
 export function ContenidoArticulo({ contenido }: { contenido: string }) {
-  return leerContenido(contenido).map((bloque, i) =>
+  return <BloquesArticulo bloques={leerContenido(contenido)} />;
+}
+
+export function BloquesArticulo({ bloques }: { bloques: Bloque[] }) {
+  return bloques.map((bloque, i) =>
     bloque.tipo === "titulo" ? (
       <h2
         key={i}

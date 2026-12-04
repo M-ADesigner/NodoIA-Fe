@@ -139,6 +139,80 @@ export const articuloTemas = pgTable("articulo_temas", {
     .defaultNow(),
 });
 
+// Traducciones ya hechas, por trozos: cada una se pide a la IA una sola vez.
+export const traducciones = pgTable(
+  "traducciones",
+  {
+    articuloId: uuid("articulo_id")
+      .notNull()
+      .references(() => articulos.id, { onDelete: "cascade" }),
+    idioma: text("idioma").notNull(),
+    parte: integer("parte").notNull(),
+    textos: text("textos").array().notNull(),
+  },
+  (tabla) => [
+    primaryKey({ columns: [tabla.articuloId, tabla.idioma, tabla.parte] }),
+  ],
+);
+
+// Con qué texto se pidió cada artículo generado con IA.
+export const generaciones = pgTable("generaciones", {
+  articuloId: uuid("articulo_id")
+    .primaryKey()
+    .references(() => articulos.id, { onDelete: "cascade" }),
+  pedido: text("pedido").notNull(),
+  enfoque: text("enfoque").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const ediciones = pgTable("ediciones", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  articuloId: uuid("articulo_id")
+    .notNull()
+    .references(() => articulos.id, { onDelete: "cascade" }),
+  usuarioId: uuid("usuario_id").references(() => usuarios.id, {
+    onDelete: "set null",
+  }),
+  creadoEn: timestamp("creado_en", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Lectores que piden ser autores; las resuelve un administrador.
+export const solicitudes = pgTable("solicitudes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  usuarioId: uuid("usuario_id")
+    .notNull()
+    .references(() => usuarios.id, { onDelete: "cascade" }),
+  mensaje: text("mensaje").notNull().default(""),
+  estado: text("estado").notNull().default("pendiente"),
+  creadoEn: timestamp("creado_en", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  resueltoPor: uuid("resuelto_por").references(() => usuarios.id, {
+    onDelete: "set null",
+  }),
+  resueltoEn: timestamp("resuelto_en", { withTimezone: true }),
+});
+
+export const guardados = pgTable(
+  "guardados",
+  {
+    usuarioId: uuid("usuario_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    articuloId: uuid("articulo_id")
+      .notNull()
+      .references(() => articulos.id, { onDelete: "cascade" }),
+    creadoEn: timestamp("creado_en", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.usuarioId, tabla.articuloId] })],
+);
+
 // Catálogo de fuentes reutilizables entre artículos. La URL es única: si dos
 // autores citan la misma, comparten el registro.
 export const fuentes = pgTable("fuentes", {

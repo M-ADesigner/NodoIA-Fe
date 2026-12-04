@@ -1,6 +1,7 @@
 import type { Rol } from "@/types/user";
 
-export type Permiso = "gestionar_usuarios" | "gestionar_contenido" | "revisar";
+export type Permiso =
+  "gestionar_usuarios" | "gestionar_contenido" | "ver_contenido" | "revisar";
 
 export const ROLES: Rol[] = ["administrador", "revisor", "autor", "lector"];
 
@@ -12,9 +13,15 @@ export const ROL_LABEL: Record<Rol, string> = {
 };
 
 const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
-  administrador: ["gestionar_usuarios", "gestionar_contenido", "revisar"],
-  revisor: ["revisar"],
-  autor: ["gestionar_contenido"],
+  administrador: [
+    "gestionar_usuarios",
+    "gestionar_contenido",
+    "ver_contenido",
+    "revisar",
+  ],
+  // El revisor mira en qué estado va cada artículo, pero no los crea ni envía.
+  revisor: ["ver_contenido", "revisar"],
+  autor: ["gestionar_contenido", "ver_contenido"],
   // Se registra solo: ve su perfil, no el panel.
   lector: [],
 };
@@ -36,7 +43,7 @@ export const VISTAS_DASHBOARD: {
   {
     href: "/dashboard/contenido",
     label: "Contenido",
-    permiso: "gestionar_contenido",
+    permiso: "ver_contenido",
   },
   {
     href: "/dashboard/generador",
@@ -47,6 +54,16 @@ export const VISTAS_DASHBOARD: {
   {
     href: "/dashboard/admin",
     label: "Administración",
+    permiso: "gestionar_usuarios",
+  },
+  {
+    href: "/dashboard/solicitudes",
+    label: "Solicitudes",
+    permiso: "gestionar_usuarios",
+  },
+  {
+    href: "/dashboard/historial",
+    label: "Historial",
     permiso: "gestionar_usuarios",
   },
 ];

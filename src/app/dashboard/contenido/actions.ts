@@ -6,6 +6,7 @@ import { leerFuentes } from "@/lib/content/fuentes";
 import { slugify } from "@/lib/content/slug";
 import { puedeTransicionar } from "@/lib/content/workflow";
 import { requerirPermiso } from "@/lib/auth/session";
+import { registrarEdicion } from "@/lib/db/extras";
 import {
   articuloPorId,
   borrarArticulo,
@@ -104,6 +105,17 @@ export async function guardarArticulo(
       }
       estadoActual = actual.estado;
       await modificarArticulo(id, { titulo, categoria, resumen, contenido });
+      const limpio = (t: string) => t.replace(/\r\n/g, "\n").trim();
+      if (
+        titulo !== actual.titulo ||
+        categoria !== actual.categoria ||
+        limpio(resumen) !== limpio(actual.resumen) ||
+        limpio(contenido) !== limpio(actual.contenido)
+      ) {
+        await registrarEdicion(id, actor.id).catch((error) =>
+          console.error("No se pudo registrar la edición", error),
+        );
+      }
     }
   } catch {
     return { error: "No se pudo guardar el artículo. Inténtalo de nuevo." };

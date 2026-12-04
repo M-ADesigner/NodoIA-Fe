@@ -1,19 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import {
   eliminarArticulo,
   guardarArticulo,
   type EstadoForm,
 } from "@/app/dashboard/contenido/actions";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Field } from "@/components/ui/Field";
+import { ContenidoArticulo } from "@/components/content/ContenidoArticulo";
 import { EstadoBadge } from "@/components/content/EstadoBadge";
 import { EditorFuentes } from "@/components/content/EditorFuentes";
 import { HistorialRevisiones } from "@/components/content/HistorialRevisiones";
 import { ListaFuentes } from "@/components/content/ListaFuentes";
+import { coincide } from "@/lib/content/buscar";
 import { CATEGORIAS } from "@/lib/content/categorias";
+import { TEMAS } from "@/lib/content/temas";
 import type {
   Articulo,
   EstadoContenido,
@@ -377,6 +381,14 @@ function FormularioArticulo({
           >
             Cancelar
           </Button>
+          {articulo && (
+            <Link
+              href={`/dashboard/contenido/${articulo.id}/editar`}
+              className={buttonClasses("outline")}
+            >
+              Editar por párrafos
+            </Link>
+          )}
           <Button
             type="submit"
             form={formId}
@@ -409,7 +421,11 @@ export function ContenidoTable({
   fuentes,
   catalogo,
   puedeEliminar,
+  soloLectura,
+  temas,
 }: {
+  soloLectura: boolean;
+  temas: Record<string, string[]>;
   articulos: Articulo[];
   usuariosPorId: Record<string, Usuario | undefined>;
   historial: Record<string, Revision[]>;
@@ -420,9 +436,25 @@ export function ContenidoTable({
   const [modo, setModo] = useState<Modo>(null);
   const [pestana, setPestana] = useState("todos");
   const activa = PESTANAS.find((p) => p.clave === pestana) ?? PESTANAS[0];
-  const visibles = activa.estados
-    ? articulos.filter((a) => activa.estados!.includes(a.estado))
-    : articulos;
+  const [busqueda, setBusqueda] = useState("");
+  const [tema, setTema] = useState("");
+  const [orden, setOrden] = useState("recientes");
+  const visibles = articulos
+    .filter(
+      (a) =>
+        (!activa.estados || activa.estados.includes(a.estado)) &&
+        (!tema || temas[a.id]?.includes(tema)) &&
+        coincide(
+          busqueda,
+          `${a.titulo} ${a.resumen} ${usuariosPorId[a.autorId]?.nombre ?? ""}`,
+        ),
+    )
+    .sort((a, b) => {
+      const comparacion = (b.actualizadoEnIso ?? "").localeCompare(
+        a.actualizadoEnIso ?? "",
+      );
+      return orden === "recientes" ? comparacion : -comparacion;
+    });
   const cerrar = () => setModo(null);
 
   return (
@@ -461,9 +493,44 @@ export function ContenidoTable({
             );
           })}
         </div>
-        <Button type="button" onClick={() => setModo("nuevo")}>
-          + Nuevo artículo
-        </Button>
+        {!soloLectura && (
+          <Button type="button" onClick={() => setModo("nuevo")}>
+            + Nuevo artículo
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+          placeholder="Buscar por título, resumen o autor"
+          aria-label="Buscar artículo"
+          className={`${CAMPO_CLASS} max-w-sm bg-white`}
+        />
+        <select
+          value={tema}
+          onChange={(event) => setTema(event.target.value)}
+          aria-label="Filtrar por tema"
+          className={`${CAMPO_CLASS} max-w-56 bg-white`}
+        >
+          <option value="">Todos los temas</option>
+          {TEMAS.map((t) => (
+            <option key={t.clave} value={t.clave}>
+              {t.nombre}
+            </option>
+          ))}
+        </select>
+        <select
+          value={orden}
+          onChange={(event) => setOrden(event.target.value)}
+          aria-label="Ordenar por fecha"
+          className={`${CAMPO_CLASS} max-w-56 bg-white`}
+        >
+          <option value="recientes">Más recientes primero</option>
+          <option value="antiguos">Más antiguos primero</option>
+        </select>
       </div>
 
       <div className="border-border shadow-nav rounded-medium overflow-hidden border bg-white">
@@ -483,7 +550,7 @@ export function ContenidoTable({
                   <td colSpan={4} className="text-ink/50 px-6 py-8 text-center">
                     {articulos.length === 0
                       ? "Aún no hay artículos. Crea el primero con «Nuevo artículo»."
-                      : "No hay artículos en este estado."}
+                      : "No hay artículos que coincidan."}
                   </td>
                 </tr>
               )}
@@ -494,7 +561,10 @@ export function ContenidoTable({
                 >
                   <td className="px-6 py-4">
                     <p className="text-ink font-semibold">{articulo.titulo}</p>
-                    <p className="text-ink/50 text-xs">{articulo.categoria}</p>
+                    <p className="text-ink/50 text-xs">
+                      {articulo.categoria} ·{" "}
+                      {usuariosPorId[articulo.autorId]?.nombre ?? "—"}
+                    </p>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex flex-wrap items-center gap-2">
@@ -513,13 +583,15 @@ export function ContenidoTable({
                     {articulo.actualizadoEn}
                   </td>
                   <td className="px-6 py-4">
-                    <button
-                      type="button"
-                      onClick={() => setModo(articulo)}
-                      className="text-navy-700 font-semibold hover:underline"
-                    >
-                      {esEditable(articulo) ? "Editar" : "Ver"}
-                    </button>
+                    {!soloLectura && (
+                      <button
+                        type="button"
+                        onClick={() => setModo(articulo)}
+                        className="text-navy-700 font-semibold hover:underline"
+                      >
+                        {esEditable(articulo) ? "Editar" : "Ver"}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -579,6 +651,11 @@ export function ContenidoTable({
                 </dt>
                 <dd className="text-ink leading-relaxed">{modo.resumen}</dd>
               </div>
+              {modo.contenido && (
+                <div className="border-border col-span-2 max-h-56 overflow-y-auto border-t pt-3">
+                  <ContenidoArticulo contenido={modo.contenido} />
+                </div>
+              )}
               {(fuentes[modo.id]?.length ?? 0) > 0 && (
                 <div className="border-border col-span-2 flex flex-col gap-1.5 border-t pt-3">
                   <dt className="text-ink/50 text-xs font-medium tracking-wide uppercase">

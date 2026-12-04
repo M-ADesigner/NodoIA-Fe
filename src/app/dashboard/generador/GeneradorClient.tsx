@@ -23,6 +23,8 @@ interface RespuestaGenerador {
 
 export function GeneradorClient() {
   const [prompt, setPrompt] = useState("");
+  // Lo que se pidió para el resultado en pantalla (el campo puede cambiar luego).
+  const [pedido, setPedido] = useState("");
   const [enfoque, setEnfoque] = useState<EnfoqueRedaccion>("divulgacion");
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -54,6 +56,7 @@ export function GeneradorClient() {
       }
 
       setResultado(data);
+      setPedido(prompt);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error inesperado");
     } finally {
@@ -101,6 +104,7 @@ export function GeneradorClient() {
         titulo: textoDe("TITULO") || resultado.tema_limpio,
         resumen: truncate(textoDe("RESUMEN"), 400),
         enfoque,
+        pedido,
         // El título va en su propio campo: no se repite en el contenido.
         filas: filasParaGuardar,
         fuentes: resultado.fuentes,

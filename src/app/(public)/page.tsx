@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArticleCard } from "@/components/content/ArticleCard";
+import { BotonCuenta } from "@/components/ui/BotonCuenta";
 import { buttonClasses } from "@/components/ui/Button";
 import { NetworkMotif } from "@/components/ui/NetworkMotif";
 import { articulosPublicados } from "@/lib/db/queries";
 import { JsonLd, organizacionLd, sitioWebLd } from "@/lib/seo/json-ld";
 import { construirMetadata } from "@/lib/seo/metadata";
 import {
-  HAZTE_SOCIO_URL,
   rutaArticulo,
   SITE_DESCRIPTION,
   SITE_LEGAL_NAME,
@@ -94,12 +94,7 @@ export default async function Home() {
               transforma el futuro con nosotros.
             </p>
             <div className="mt-9 flex flex-wrap gap-3.5">
-              <Link
-                href={HAZTE_SOCIO_URL}
-                className={buttonClasses("accent", "px-8")}
-              >
-                Hazte socio
-              </Link>
+              <BotonCuenta variante="accent" className="px-8" />
               <Link
                 href="/articulos"
                 className={buttonClasses("ghost", "px-8")}
@@ -218,12 +213,7 @@ export default async function Home() {
                 y capacitaciones.
               </p>
             </div>
-            <Link
-              href={HAZTE_SOCIO_URL}
-              className={buttonClasses("accent", "min-h-[54px] px-9")}
-            >
-              Hazte socio
-            </Link>
+            <BotonCuenta variante="accent" className="min-h-[54px] px-9" />
           </div>
         </div>
       </section>

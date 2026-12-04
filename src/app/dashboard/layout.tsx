@@ -8,6 +8,7 @@ import { DashboardNav } from "@/components/dashboard/DashboardNav";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { ROL_LABEL, vistasPermitidas } from "@/lib/auth/roles";
 import { usuarioActual } from "@/lib/auth/session";
+import { solicitudesPendientes } from "@/lib/db/extras";
 import { NO_INDEXAR } from "@/lib/seo/metadata";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +31,17 @@ export default async function DashboardLayout({
 
   if (vistasPermitidas(usuario.rol).length === 0) redirect("/perfil");
 
+  // Si la tabla aún no existe, el panel sigue funcionando sin el contador.
+  const pendientes =
+    usuario.rol === "administrador"
+      ? await solicitudesPendientes().catch(() => 0)
+      : 0;
   const items = vistasPermitidas(usuario.rol).map(({ href, label }) => ({
     href,
-    label,
+    label:
+      href === "/dashboard/solicitudes" && pendientes > 0
+        ? `${label} (${pendientes})`
+        : label,
   }));
 
   const sidebar = (
